@@ -1,0 +1,95 @@
+{
+  "T1": {
+    "RandomForest": {
+      "auc_pooled": 0.6643,
+      "auc_within": 0.6291,
+      "auc_between": 0.6644,
+      "auc_within_macro": 0.6025,
+      "frac_pairs_within": 0.0033
+    },
+    "Logistic": {
+      "auc_pooled": 0.7422,
+      "auc_within": 0.5876,
+      "auc_between": 0.7428,
+      "auc_within_macro": 0.6061,
+      "frac_pairs_within": 0.0033
+    },
+    "HistGB": {
+      "auc_pooled": 0.7391,
+      "auc_within": 0.6454,
+      "auc_between": 0.7395,
+      "auc_within_macro": 0.6186,
+      "frac_pairs_within": 0.0033
+    },
+    "ReceptorPrior": {
+      "auc_pooled": 0.7507,
+      "auc_within": 0.5,
+      "auc_between": 0.7516,
+      "auc_within_macro": 0.5,
+      "frac_pairs_within": 0.0033
+    },
+    "n_folds": 25
+  },
+  "T2": {
+    "RandomForest": {
+      "auc_pooled": 0.5533,
+      "auc_within": 0.5331,
+      "auc_between": 0.5625,
+      "auc_within_macro": 0.5138,
+      "frac_pairs_within": 0.1813
+    },
+    "Logistic": {
+      "auc_pooled": 0.6297,
+      "auc_within": 0.5215,
+      "auc_between": 0.6524,
+      "auc_within_macro": 0.5238,
+      "frac_pairs_within": 0.1813
+    },
+    "HistGB": {
+      "auc_pooled": 0.6516,
+      "auc_within": 0.6229,
+      "auc_between": 0.6602,
+      "auc_within_macro": 0.5864,
+      "frac_pairs_within": 0.1813
+    },
+    "ReceptorPrior": {
+      "auc_pooled": 0.6542,
+      "auc_within": 0.5,
+      "auc_between": 0.6765,
+      "auc_within_macro": 0.5,
+      "frac_pairs_within": 0.1813
+    },
+    "n_folds": 17
+  },
+  "T3": {
+    "RandomForest": {
+      "auc_pooled": 0.5174,
+      "auc_within": 0.5697,
+      "auc_between": 0.5153,
+      "auc_within_macro": 0.6064,
+      "frac_pairs_within": 0.4035
+    },
+    "Logistic": {
+      "auc_pooled": 0.4892,
+      "auc_within": 0.5147,
+      "auc_between": 0.436,
+      "auc_within_macro": 0.5372,
+      "frac_pairs_within": 0.4035
+    },
+    "HistGB": {
+      "auc_pooled": 0.5912,
+      "auc_within": 0.6551,
+      "auc_between": 0.5854,
+      "auc_within_macro": 0.6719,
+      "frac_pairs_within": 0.4035
+    },
+    "ReceptorPrior": {
+      "auc_pooled": 0.4234,
+      "auc_within": 0.5,
+      "auc_between": 0.2977,
+      "auc_within_macro": 0.5,
+      "frac_pairs_within": 0.4035
+    },
+    "n_folds": 5
+  }
+}

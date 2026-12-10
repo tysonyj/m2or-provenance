@@ -1,0 +1,13 @@
+{
+  "dataset": "biosnap",
+  "split": "random",
+  "seed": 42,
+  "device": "cuda",
+  "epochs_run": 100,
+  "best_epoch": 91,
+  "val_auroc": 0.9071078454765943,
+  "test_auroc": 0.9067024734663793,
+  "minutes": 72.51417221625645,
+  "parameters": 1071366,
+  "n_test": 5493
+}

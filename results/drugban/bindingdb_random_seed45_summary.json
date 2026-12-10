@@ -1,0 +1,13 @@
+{
+  "dataset": "bindingdb",
+  "split": "random",
+  "seed": 45,
+  "device": "cuda",
+  "epochs_run": 100,
+  "best_epoch": 95,
+  "val_auroc": 0.9663266984336207,
+  "test_auroc": 0.9631848949140861,
+  "minutes": 422.73272230227786,
+  "parameters": 1071366,
+  "n_test": 9840
+}

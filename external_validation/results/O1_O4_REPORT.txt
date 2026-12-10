@@ -6,8 +6,8 @@ T1: ReceptorPrior 0.7949  Logistic 0.8482  RandomForest 0.8985  HistGB 0.8867
 T2: ReceptorPrior 0.5480  Logistic 0.6592  RandomForest 0.7486  HistGB 0.6860
 T3: ReceptorPrior 0.5620  Logistic 0.6759  RandomForest 0.8606  HistGB 0.8064
 
-T2: 129 of 50 folds are single-target; the target prior is constant there and scores AUC 0.500 with zero-width CI by construction.
-T3: 22 of 27 folds are single-target; the target prior is constant there and scores AUC 0.500 with zero-width CI by construction.
+T2: 23 of the 50 scored folds are single-target (129 of the 260 eligible); the target prior is constant there and scores AUC 0.500 with zero-width CI by construction.
+T3: 22 of the 27 folds are single-target; the target prior is constant there and scores AUC 0.500 with zero-width CI by construction.
 
 O2, paired prior minus learner, degenerate folds excluded, T1 unit = repeat per spec section 9:
   T1 prior-Logistic      n= 5 mean -0.0533 prior ahead 0/5 p=0.0625

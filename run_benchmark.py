@@ -26,8 +26,10 @@ Outputs (under --out, default ./bench_out):
     results.csv        per fold and model: AUC with bootstrap CI, PR-AUC, prevalence
     report.txt         the manuscript's numbers, regenerated
 
-Reference models are library defaults with no tuning, so differences between
-them are differences between defaults.
+Reference models run at fixed settings with no hyperparameter search at any
+stage, so differences between them are differences between those settings.
+The settings are NOT the library defaults: see reference_models() below, and
+the supplement, which lists each one against the scikit-learn default.
 """
 import argparse, os, hashlib
 import numpy as np

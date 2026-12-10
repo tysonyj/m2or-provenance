@@ -1,0 +1,17 @@
+PRESPECIFICATION.md
+sha256 974f1ac18ba817056cdb5a773b486560c3544d2941d3bb00f42d4282675db4a1
+hashed_at 2026-12-09T11:54:08.271766+00:00
+
+The digest covers the document as written before any DrugBAN model was trained.
+Outcomes are appended below the OUTCOMES line afterwards, so the digest of the
+released file will differ; the text above that line is unchanged and can be
+checked against this value by truncating the file at, and including, the line
+
+  ## OUTCOMES (appended after the runs; nothing above this line edited)
+
+plus its trailing newline, then hashing. Verified on 2026-12-10 after the
+three-seed outcomes were appended, and again the same day after each of the two
+later entries (the five-seed result, then the P3 reporting change and two
+further corrections): the truncation reproduces the digest above every time. Outcome entries are
+appended, never edited, so the second entry corrects the first in place rather
+than replacing it.
