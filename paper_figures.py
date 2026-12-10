@@ -23,6 +23,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
 from matplotlib.patches import Patch, FancyBboxPatch
 import numpy as np
 import pandas as pd
@@ -36,15 +37,60 @@ COLS = [GREY, LBLUE, DBLUE, RED]
 TASKS = ["T1", "T2", "T3"]
 TASKNAME = ["T1  new molecule", "T2  new source", "T3  replication"]
 
-plt.rcParams.update({"font.size": 11, "axes.labelsize": 12,
-                     "xtick.labelsize": 10.5, "ytick.labelsize": 10.5,
-                     "legend.fontsize": 10.5, "axes.titlesize": 15,
-                     "figure.dpi": 110})
+# Figures are drawn at the printed width (textwidth of the A4 2.5 cm layout is
+# 16.0 cm = 6.30 in), so the scale factor in LaTeX is 1.0 and every size set
+# here is the size that reaches the page. Drawing on a 20 in canvas and letting
+# \includegraphics shrink it to 6.3 in put tick labels on the page at 3.3 pt,
+# under the 4.5 pt floor, and hairlines at 0.3 pt.
+FIGW = 6.30
+
+plt.rcParams.update({"font.size": 8, "axes.labelsize": 8.5,
+                     "xtick.labelsize": 7.5, "ytick.labelsize": 7.5,
+                     "legend.fontsize": 7.5, "axes.titlesize": 10,
+                     "axes.linewidth": 0.7, "lines.linewidth": 1.1,
+                     "xtick.major.width": 0.7, "ytick.major.width": 0.7,
+                     "patch.linewidth": 0.7, "figure.dpi": 110})
 
 
 def letter(ax, c):
-    """A panel letter, and nothing else: the caption carries the rest."""
-    ax.set_title(c, loc="left", fontweight="bold", fontsize=15, pad=8)
+    """Mark a panel. The letter is drawn later by place_letters."""
+    ax._panel_letter = c
+
+
+def place_letters(fig, dy=0.012, fontsize=10):
+    """Put each panel letter at the top left of that panel's whole extent.
+
+    Setting the letter as a left-aligned title puts it at the left edge of the
+    axes box, so a panel with a wide y-axis label carries its letter further
+    right than its neighbours and the row looks ragged. Placing it here, after
+    the layout is settled, lets the x come from the panel's tight bounding box,
+    which includes the y label and tick labels, while the y comes from the axes
+    box, so letters sit at one height across a row and line up down the left
+    edge whatever each panel's labels are.
+    """
+    fig.canvas.draw()
+    r = fig.canvas.get_renderer()
+    marks = []
+    for ax in fig.axes:
+        c = getattr(ax, "_panel_letter", None)
+        if c is None:
+            continue
+        pos = ax.get_position()
+        bb = ax.get_tightbbox(r).transformed(fig.transFigure.inverted())
+        top = bb.y1 if getattr(ax, "_panel_letter_above_all", False) else pos.y1
+        marks.append([min(bb.x0, pos.x0), top, c])
+    # Letters of one row share a height. Panels in a row can reach different
+    # heights -- one carries headings above its axes, another does not -- and
+    # letters following each panel's own top read as ragged, so tops within
+    # ROW_TOL of each other are treated as a row and lifted to that row's
+    # highest. A figure of two rows keeps two heights.
+    ROW_TOL = 0.14
+    for m in marks:
+        row = [o[1] for o in marks if abs(o[1] - m[1]) <= ROW_TOL]
+        m[1] = max(row)
+    for x, top, c in marks:
+        fig.text(x, top + dy, c, fontweight="bold",
+                 fontsize=fontsize, va="bottom", ha="left")
 
 
 def tidy(ax):
@@ -63,8 +109,8 @@ def wilson(k, n, z=1.96):
 
 # ----------------------------------------------------------------- figure 1
 def fig_design(R, leak, out, bench="bench_out"):
-    fig = plt.figure(figsize=(20, 5.8))
-    gs = fig.add_gridspec(1, 3, width_ratios=[1.45, 1.0, 1.0], wspace=0.28)
+    fig = plt.figure(figsize=(FIGW, 3.5))
+    gs = fig.add_gridspec(1, 3, width_ratios=[1.5, 0.95, 1.0], wspace=0.52)
 
     # a: how the three tasks cut the same records. Rows are the 34 source
     # publications, columns the scaffold groups; a cell is a (source, scaffold)
@@ -113,8 +159,11 @@ def fig_design(R, leak, out, bench="bench_out"):
     for k, (tag, name, note, M, H) in enumerate(rows):
         ax = fig.add_subplot(sub[k])
         if k == 0:
-            ax.text(-0.035, 1.72, "a", transform=ax.transAxes, fontsize=15,
-                    fontweight="bold", va="top", ha="left")
+            # This panel's three strips carry their own headings above the axes
+            # box, so its letter goes above the tight bounding box rather than
+            # above the axes, and still lines up with b and c.
+            letter(ax, "a")
+            ax._panel_letter_above_all = True
         img = np.ones((nr, nc, 3))
         img[H] = tint
         img[has] = cell
@@ -124,20 +173,18 @@ def fig_design(R, leak, out, bench="bench_out"):
         ax.set_xticks([]); ax.set_yticks([])
         for sp in ax.spines.values():
             sp.set_color("#aaaaaa"); sp.set_linewidth(0.6)
-        ax.text(0.0, 1.30, tag, transform=ax.transAxes, fontsize=13.5,
-                fontweight="bold", va="bottom")
-        ax.text(0.055, 1.30, name, transform=ax.transAxes, fontsize=13.5,
-                va="bottom")
-        ax.text(0.0, 1.05, note, transform=ax.transAxes, fontsize=11,
+        ax.text(0.0, 1.30, "%s  %s" % (tag, name), transform=ax.transAxes,
+                fontsize=8, fontweight="bold", va="bottom")
+        ax.text(0.0, 1.05, note, transform=ax.transAxes, fontsize=7,
                 color="#555555", va="bottom")
         if k == 1:
-            ax.set_ylabel("34 source publications", fontsize=11.5, labelpad=2)
+            ax.set_ylabel("34 source publications", fontsize=7, labelpad=2)
         if k == 2:
             ax.set_xticks([nc - 1])
-            ax.set_xticklabels(["acyclic"], fontsize=10.5, color="#444444")
+            ax.set_xticklabels(["acyclic"], fontsize=6.5, color="#444444")
             ax.tick_params(axis="x", length=2.5, pad=1.5, color="#888888")
             ax.set_xlabel("111 scaffold groups, by frequency",
-                          fontsize=11.5, labelpad=2)
+                          fontsize=7, labelpad=2)
 
     # b: leakage audit. Colour says whether sharing is permitted for that task,
     # not how large the count is, so a reader does not read red as a fault.
@@ -154,21 +201,18 @@ def fig_design(R, leak, out, bench="bench_out"):
     for i in range(V.shape[0]):
         for j in range(V.shape[1]):
             ax.text(j, i, f"{int(V[i, j]):,}", ha="center", va="center",
-                    fontsize=13, fontweight="bold" if V[i, j] == 0 else "normal",
+                    fontsize=8, fontweight="bold" if V[i, j] == 0 else "normal",
                     color="#1a1a1a")
-    ax.set_xticks(range(4)); ax.set_xticklabels(names, fontsize=11.5)
+    ax.set_xticks(range(4)); ax.set_xticklabels(names, fontsize=7,
+                                            rotation=30, ha="right")
     ax.set_yticks(range(len(idx)))
-    ax.set_yticklabels([TASKNAME[["T1", "T2", "T3"].index(t)] for t in idx], fontsize=11.5)
+    ax.set_yticklabels(list(idx))
     ax.set_xticks(np.arange(-.5, 4, 1), minor=True)
     ax.set_yticks(np.arange(-.5, len(idx), 1), minor=True)
     ax.grid(which="minor", color="#b7b7b7", linewidth=0.8)
     ax.tick_params(which="minor", length=0)
-    ax.legend(handles=[Patch(facecolor="#dce6f1", edgecolor="#b7b7b7",
-                             label="sharing intended for this task"),
-                       Patch(facecolor="#ffffff", edgecolor="#b7b7b7",
-                             label="must be zero")],
-              loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=2,
-              frameon=False, handlelength=1.4)
+    # The caption states what shaded and unshaded cells mean, so the figure
+    # does not repeat it.
     print("\nleakage maxima")
     for i, t in enumerate(idx):
         print("  %-3s " % t + "  ".join("%s %d" % (n, v) for n, v in zip(names, V[i])))
@@ -181,7 +225,7 @@ def fig_design(R, leak, out, bench="bench_out"):
     for i, t in enumerate(TASKS):
         s = f[f.task == t]
         ax.scatter(np.full(len(s), i) + rng.uniform(-.17, .17, len(s)), s.p,
-                   s=28 + 170 * (s.n / f.n.max()) ** 0.5, alpha=0.55,
+                   s=10 + 170 * (s.n / f.n.max()) ** 0.5, alpha=0.55,
                    color=[GREY, DBLUE, RED][i], linewidth=0, zorder=3)
         print("  %s folds %d, n %d-%d, prevalence %.3f-%.3f"
               % (t, len(s), s.n.min(), s.n.max(), s.p.min(), s.p.max()))
@@ -189,25 +233,27 @@ def fig_design(R, leak, out, bench="bench_out"):
     ax.set_xticks(range(3))
     ax.set_xticklabels(["T1\n%d folds" % f[f.task == "T1"].shape[0],
                         "T2\n%d folds" % f[f.task == "T2"].shape[0],
-                        "T3\n%d folds" % f[f.task == "T3"].shape[0]], fontsize=11.5)
-    ax.set_ylabel("positive rate in test fold")
+                        "T3\n%d folds" % f[f.task == "T3"].shape[0]], fontsize=7)
+    ax.set_ylabel("test-fold positive rate")
     ax.set_xlim(-0.55, 2.55)
     for n in [100, 1000, 10000]:
-        ax.scatter([], [], s=28 + 170 * (n / f.n.max()) ** 0.5, color="#bbbbbb",
+        ax.scatter([], [], s=10 + 170 * (n / f.n.max()) ** 0.5, color="#bbbbbb",
                    linewidth=0, label="%s records" % f"{n:,}")
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.17), ncol=3,
-              frameon=False, labelspacing=1.1, handletextpad=1.2)
+              frameon=False, handletextpad=0.5, columnspacing=1.0, fontsize=6.5)
     tidy(ax)
-    fig.subplots_adjust(left=0.02, right=0.985, top=0.93, bottom=0.2)
+    fig.subplots_adjust(left=0.05, right=0.985, top=0.90, bottom=0.22)
+    place_letters(fig)
+
     fig.savefig(os.path.join(out, "b1.png"), dpi=240, bbox_inches="tight")
     plt.close(fig)
 
 
 # ----------------------------------------------------------------- figure 2
 def fig_results(R, out):
-    fig, ax = plt.subplots(1, 3, figsize=(20, 6.0),
-                           gridspec_kw={"width_ratios": [1.15, 0.9, 1.3],
-                                        "wspace": 0.26})
+    fig, ax = plt.subplots(1, 3, figsize=(FIGW, 2.9),
+                           gridspec_kw={"width_ratios": [1.0, 0.8, 1.45],
+                                        "wspace": 0.50})
     # a: task means with every fold behind them
     W = 0.2
     print("\nmean AUC by task and model")
@@ -216,13 +262,12 @@ def fig_results(R, out):
         ax[0].bar(np.arange(3) + (j - 1.5) * W, mu, W * 0.9, color=c, label=lab, zorder=2)
         for i, t in enumerate(TASKS):
             v = R[(R.task == t) & (R.model == m)].auc.values
-            ax[0].scatter(np.full(len(v), i + (j - 1.5) * W), v, s=9,
+            ax[0].scatter(np.full(len(v), i + (j - 1.5) * W), v, s=4,
                           color="#333333", alpha=0.45, zorder=3, linewidth=0)
         print("  %-18s " % lab + "  ".join("%s %.3f" % (t, v) for t, v in zip(TASKS, mu)))
     ax[0].axhline(0.5, color="k", ls=":", linewidth=1.1, zorder=1)
-    ax[0].set_xticks(range(3)); ax[0].set_xticklabels(TASKNAME, fontsize=11)
+    ax[0].set_xticks(range(3)); ax[0].set_xticklabels(TASKS)
     ax[0].set_ylabel("AUC"); ax[0].set_ylim(0.2, 1.0)
-    ax[0].legend(loc="upper center", bbox_to_anchor=(0.5, -0.11), ncol=2, frameon=False)
     letter(ax[0], "a"); tidy(ax[0])
 
     # b: rank within task
@@ -234,14 +279,13 @@ def fig_results(R, out):
         for m in MODELS:
             rk.setdefault(m, []).append(order.index(m) + 1)
     for m, lab, c in zip(MODELS, SHORT, COLS):
-        ax[1].plot(range(3), rk[m], "-o", color=c, markersize=11, linewidth=2.6,
+        ax[1].plot(range(3), rk[m], "-o", color=c, markersize=5.5, linewidth=1.4,
                    label=lab, zorder=3, markeredgecolor="white", markeredgewidth=1.3)
         print("  %-18s %s" % (lab, rk[m]))
-    ax[1].set_xticks(range(3)); ax[1].set_xticklabels(TASKS, fontsize=12)
+    ax[1].set_xticks(range(3)); ax[1].set_xticklabels(TASKS, fontsize=7.5)
     ax[1].set_yticks([1, 2, 3, 4]); ax[1].invert_yaxis()
     ax[1].set_ylabel("rank within task")
     ax[1].set_xlim(-0.25, 2.25); ax[1].set_ylim(4.6, 0.55)
-    ax[1].legend(loc="upper center", bbox_to_anchor=(0.5, -0.11), ncol=2, frameon=False)
     letter(ax[1], "b"); tidy(ax[1])
 
     # c: prior minus each learner, one point per fold, tasks separated
@@ -253,8 +297,8 @@ def fig_results(R, out):
         for m, c in zip(["Logistic", "HistGB", "RandomForest"], [LBLUE, DBLUE, GREY]):
             d = (w.ReceptorPrior - w[m]).values
             ax[2].scatter(np.full(len(d), x) + np.random.default_rng(1).uniform(
-                -.1, .1, len(d)), d, s=34, color=c, alpha=0.7, linewidth=0, zorder=3)
-            ax[2].hlines(d.mean(), x - .3, x + .3, color="k", linewidth=2.6, zorder=4)
+                -.1, .1, len(d)), d, s=12, color=c, alpha=0.7, linewidth=0, zorder=3)
+            ax[2].hlines(d.mean(), x - .3, x + .3, color="k", linewidth=1.4, zorder=4)
             pos.append(x); labs.append({"Logistic": "Log", "HistGB": "GB",
                                         "RandomForest": "RF"}[m])
             print("  %s prior-%-13s mean %+.3f" % (t, m, d.mean()))
@@ -264,22 +308,28 @@ def fig_results(R, out):
     ax[2].axhline(0, color="k", ls="--", linewidth=1.2, zorder=2)
     for b in bounds[:-1]:
         ax[2].axvline(b + 0.3, color="#cccccc", linewidth=1)
-    ax[2].set_xticks(pos); ax[2].set_xticklabels(labs, fontsize=11)
-    ax[2].set_ylabel("AUC: receptor prior $-$ learner")
+    ax[2].set_xticks(pos); ax[2].set_xticklabels(labs, fontsize=7)
+    ax[2].set_ylabel("prior $-$ learner (AUC)")
     lo, hi = ax[2].get_ylim()
     ax[2].set_ylim(lo, hi)
     for t, c in zip(TASKS, [0, 1, 2]):
+        # The task label sits under the Log/GB/RF tick labels, so the offset
+        # has to clear the tick row rather than the axis: at -20 pt the T1 cap
+        # height ran into the descender of "GB" above it.
         ax[2].annotate(t, xy=((pos[c * 3] + pos[c * 3 + 2]) / 2, lo),
-                       xytext=(0, -34), textcoords="offset points",
-                       ha="center", fontsize=12.5, fontweight="bold",
+                       xytext=(0, -31), textcoords="offset points",
+                       ha="center", fontsize=7.5, fontweight="bold",
                        annotation_clip=False)
-    ax[2].legend(handles=[Line2D([], [], marker="o", linestyle="", color=c, label=l)
-                          for c, l in zip([LBLUE, DBLUE, GREY],
-                                          ["Logistic", "Gradient boosting",
-                                           "Random forest"])],
-                 loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=3, frameon=False)
     letter(ax[2], "c"); tidy(ax[2])
-    fig.subplots_adjust(left=0.05, right=0.99, top=0.93, bottom=0.22)
+    # One legend for the whole figure: all three panels show the same four
+    # models in the same colours, and three copies of it collided once the
+    # panels were drawn at the width they actually occupy on the page.
+    fig.legend(handles=[Patch(facecolor=c, label=l) for c, l in zip(COLS, SHORT)],
+               loc="lower center", bbox_to_anchor=(0.5, -0.02), ncol=4,
+               frameon=False, columnspacing=1.4, handlelength=1.3)
+    fig.subplots_adjust(left=0.07, right=0.99, top=0.91, bottom=0.26)
+    place_letters(fig)
+
     fig.savefig(os.path.join(out, "b2.png"), dpi=240, bbox_inches="tight")
     plt.close(fig)
 
@@ -289,37 +339,40 @@ def fig_uncertainty(R, out):
     R = R.copy()
     R["w"] = R.auc_hi - R.auc_lo
     R["lift"] = R.pr / R.prev
-    fig, ax = plt.subplots(1, 3, figsize=(20, 6.3),
-                           gridspec_kw={"width_ratios": [2.0, 1.0, 1.15],
-                                        "wspace": 0.22})
+    fig, ax = plt.subplots(1, 3, figsize=(FIGW, 2.9),
+                           gridspec_kw={"width_ratios": [2.0, 0.95, 1.1],
+                                        "wspace": 0.48})
     T2 = R[R.task == "T2"]
     order = T2.groupby("fold").n_test.first().sort_values(ascending=False).index
     y = np.arange(len(order))
     for m, lab, c, k in zip(MODELS, SHORT, COLS, ["s", "^", "o", "D"]):
         s = T2[T2.model == m].set_index("fold").loc[order]
-        ax[0].scatter(s.auc, y, marker=k, s=55, color=c, label=lab, zorder=3,
+        ax[0].scatter(s.auc, y, marker=k, s=19, color=c, label=lab, zorder=3,
                       edgecolor="white", linewidth=0.5)
         if m == "HistGB":
             ax[0].hlines(y, s.auc_lo, s.auc_hi, color=c, alpha=0.45,
-                         linewidth=1.6, zorder=2)
+                         linewidth=0.9, zorder=2)
     ax[0].axvline(0.5, color="k", ls=":", linewidth=1)
-    ax[0].set_yticks(y); ax[0].set_yticklabels([f[:26] for f in order], fontsize=10)
+    # Labels are the fold identifiers verbatim, never cut: a fixed-width slice
+    # silently turned the one source whose M2OR DOI field carries a
+    # percent-encoded slash (10.1126%2Fscisignal.2000016, 27 characters) into a
+    # different, non-existent DOI in the printed figure.
+    ax[0].set_yticks(y); ax[0].set_yticklabels(list(order), fontsize=6.5)
     ax[0].invert_yaxis(); ax[0].set_xlabel("AUC"); ax[0].set_xlim(0, 1)
-    ax[0].legend(loc="upper center", bbox_to_anchor=(0.5, -0.09), ncol=4,
-                 frameon=False)
+    hdl, lbl = ax[0].get_legend_handles_labels()
     letter(ax[0], "a"); tidy(ax[0])
 
     print("\nmedian per-fold 95% interval width")
     for i, t in enumerate(TASKS):
         for j, (m, c) in enumerate(zip(MODELS, COLS)):
             v = R[(R.task == t) & (R.model == m)].w.values
-            ax[1].scatter(np.full(len(v), i) + (j - 1.5) * 0.14, v, s=26,
+            ax[1].scatter(np.full(len(v), i) + (j - 1.5) * 0.14, v, s=9,
                           color=c, alpha=0.75, zorder=3, linewidth=0)
         a = R[R.task == t].w
-        ax[1].hlines(a.median(), i - .34, i + .34, color="k", linewidth=2.4, zorder=4)
+        ax[1].hlines(a.median(), i - .34, i + .34, color="k", linewidth=1.3, zorder=4)
         print("  %-18s %.3f" % (TASKNAME[i], a.median()))
-    ax[1].set_xticks(range(3)); ax[1].set_xticklabels(TASKS, fontsize=12)
-    ax[1].set_ylabel("width of 95% CI on AUC")
+    ax[1].set_xticks(range(3)); ax[1].set_xticklabels(TASKS, fontsize=7.5)
+    ax[1].set_ylabel("95% CI width")
     letter(ax[1], "b"); tidy(ax[1])
 
     print("\nmedian per-fold PR-AUC / prevalence")
@@ -329,11 +382,15 @@ def fig_uncertainty(R, out):
         ax[2].bar(np.arange(3) + (j - 1.5) * W, v, W * 0.9, color=c, label=lab, zorder=3)
         print("  %-18s " % lab + "  ".join("%s %.2f" % (t, x) for t, x in zip(TASKS, v)))
     ax[2].axhline(1.0, color="k", ls="--", linewidth=1.2, zorder=4)
-    ax[2].set_xticks(range(3)); ax[2].set_xticklabels(TASKNAME, fontsize=11)
-    ax[2].set_ylabel("PR-AUC / prevalence (median over folds)")
-    ax[2].legend(loc="upper center", bbox_to_anchor=(0.5, -0.11), ncol=2, frameon=False)
+    ax[2].set_xticks(range(3)); ax[2].set_xticklabels(TASKS)
+    ax[2].set_ylabel("PR-AUC / prev.")
     letter(ax[2], "c"); tidy(ax[2])
-    fig.subplots_adjust(left=0.04, right=0.99, top=0.93, bottom=0.2)
+    # a and c carry the same four models, so one legend serves the figure.
+    fig.legend(hdl, lbl, loc="lower center", bbox_to_anchor=(0.5, -0.02),
+               ncol=4, frameon=False, columnspacing=1.4, handlelength=1.3)
+    fig.subplots_adjust(left=0.19, right=0.99, top=0.91, bottom=0.24)
+    place_letters(fig)
+
     fig.savefig(os.path.join(out, "b3.png"), dpi=240, bbox_inches="tight")
     plt.close(fig)
 
@@ -346,7 +403,7 @@ def fig_dose(out):
     dd["uM"] = np.where(dd.unit == "mM", dd.val * 1000.0, dd.val)
     dd["ctx"] = (dd.Cell_line.astype(str) + "|" + dd.Assay.astype(str)
                  + "|" + dd.Gprotein.astype(str))
-    fig, ax = plt.subplots(1, 3, figsize=(19, 5.6), gridspec_kw={"wspace": 0.26})
+    fig, ax = plt.subplots(1, 3, figsize=(FIGW, 2.9), gridspec_kw={"wspace": 0.52})
 
     edges = [0, 1, 3, 10, 30, 100, 300, np.inf]
     names = ["<1", "1-3", "3-10", "10-30", "30-100", "100-300", ">300"]
@@ -361,8 +418,8 @@ def fig_dose(out):
         print("  %-9s n=%6d  %.4f [%.4f, %.4f]" % (names[i], len(s), k / len(s), a, b))
     x = np.arange(len(xs))
     ax[0].errorbar(x, ps, yerr=[np.array(ps) - lo_, np.array(hi_) - np.array(ps)],
-                   fmt="o", color=DBLUE, capsize=4, markersize=8, linewidth=1.6)
-    ax[0].set_xticks(x); ax[0].set_xticklabels(xs)
+                   fmt="o", color=DBLUE, capsize=4, markersize=4, linewidth=0.9)
+    ax[0].set_xticks(x); ax[0].set_xticklabels(xs, rotation=45, ha="right")
     ax[0].set_xlabel("screening concentration (μM)")
     ax[0].set_ylabel("positive call rate")
     letter(ax[0], "a"); tidy(ax[0])
@@ -371,8 +428,8 @@ def fig_dose(out):
     try:
         import statsmodels.api as sm
         dd["lc"] = np.log10(dd.uM)
-        specs = [("within\npair", ["key"]), ("within pair\nand source", ["key", "DOI"]),
-                 ("within pair, source\nand assay context", G)]
+        specs = [("pair", ["key"]), ("pair\n+ source", ["key", "DOI"]),
+                 ("pair + source\n+ assay", G)]
         est = []
         print("\nodds ratio per log10 uM")
         for lab, keys in specs:
@@ -392,9 +449,10 @@ def fig_dose(out):
         yy = np.arange(len(est))
         ax[1].errorbar([e[1] for e in est], yy,
                        xerr=[[e[1] - e[2] for e in est], [e[3] - e[1] for e in est]],
-                       fmt="D", color=RED, capsize=4, markersize=9, linewidth=1.8)
+                       fmt="D", color=RED, capsize=4, markersize=4.5, linewidth=1.0)
         ax[1].axvline(1.0, color="k", ls="--", linewidth=1.2)
-        ax[1].set_yticks(yy); ax[1].set_yticklabels([e[0] for e in est], fontsize=11)
+        ax[1].set_yticks(yy); ax[1].set_yticklabels([e[0] for e in est], fontsize=7)
+        ax[1].tick_params(axis="y", pad=1)
         ax[1].invert_yaxis(); ax[1].set_xscale("log")
         ax[1].set_xlabel("odds ratio per log$_{10}$ μM (95% CI)")
     except ImportError:
@@ -410,7 +468,7 @@ def fig_dose(out):
         if len(p_) and len(n_) and p_.min() > n_.max():
             ordered += 1
     vals = [len(multi) - len(ch), ordered, len(ch) - ordered]
-    labs = ["call unchanged", "changed,\nin dose order", "changed,\nout of order"]
+    labs = ["unchanged", "changed,\nin order", "changed,\nout of order"]
     print("\ngroups tested at more than one concentration: %d" % len(multi))
     for l, v in zip(labs, vals):
         print("  %-24s %5d (%.1f%%)" % (l.replace("\n", " "), v, 100 * v / len(multi)))
@@ -418,12 +476,14 @@ def fig_dose(out):
     for b, v in zip(bars, vals):
         ax[2].text(b.get_x() + b.get_width() / 2, v,
                    "%d\n(%.1f%%)" % (v, 100 * v / len(multi)),
-                   ha="center", va="bottom", fontsize=11)
-    ax[2].set_xticks(range(3)); ax[2].set_xticklabels(labs, fontsize=11)
-    ax[2].set_ylabel("pair × source × assay groups")
+                   ha="center", va="bottom", fontsize=7)
+    ax[2].set_xticks(range(3)); ax[2].set_xticklabels(labs, fontsize=6.5)
+    ax[2].set_ylabel("groups")
     ax[2].set_ylim(0, len(multi) * 1.2)
     letter(ax[2], "c"); tidy(ax[2])
     fig.subplots_adjust(left=0.05, right=0.99, top=0.92, bottom=0.17)
+    place_letters(fig)
+
     fig.savefig(os.path.join(out, "f2.png"), dpi=240, bbox_inches="tight")
     plt.close(fig)
 
@@ -445,14 +505,14 @@ def fig_s1(out):
     print("S1  record-level positive rate: all %.4f, replicated pairs %.4f"
           % (all_rate, rep_rate))
 
-    fig, ax = plt.subplots(1, 2, figsize=(17, 6.0), gridspec_kw={"wspace": 0.22})
+    fig, ax = plt.subplots(1, 2, figsize=(FIGW, 2.9), gridspec_kw={"wspace": 0.26})
     b = ax[0].bar(range(4), vals, color=cols, zorder=3, width=0.62)
     ax[0].set_yscale("log")
     ax[0].set_ylim(30, max(vals) * 4.5)          # headroom so labels clear the frame
     for r, v in zip(b, vals):
         ax[0].text(r.get_x() + r.get_width() / 2, v * 1.15, f"{v:,}",
-                   ha="center", va="bottom", fontsize=12)
-    ax[0].set_xticks(range(4)); ax[0].set_xticklabels(labs, fontsize=11)
+                   ha="center", va="bottom", fontsize=7.5)
+    ax[0].set_xticks(range(4)); ax[0].set_xticklabels(labs, fontsize=7)
     ax[0].set_ylabel("receptor--molecule pairs")
     letter(ax[0], "a"); tidy(ax[0])
 
@@ -460,14 +520,16 @@ def fig_s1(out):
                   color=[GREY, DBLUE], zorder=3, width=0.45)
     for r, v in zip(b, [100 * all_rate, 100 * rep_rate]):
         ax[1].text(r.get_x() + r.get_width() / 2, v, "%.1f%%" % v,
-                   ha="center", va="bottom", fontsize=12)
+                   ha="center", va="bottom", fontsize=7.5)
     ax[1].set_xticks([0, 1])
-    ax[1].set_xticklabels(["all records", "records of\nreplicated pairs"], fontsize=11.5)
+    ax[1].set_xticklabels(["all records", "records of\nreplicated pairs"], fontsize=7)
     ax[1].set_xlim(-0.55, 1.55)
     ax[1].set_ylim(0, 100 * rep_rate * 1.3)
     ax[1].set_ylabel("positive call rate (%)")
     letter(ax[1], "b"); tidy(ax[1])
     fig.subplots_adjust(left=0.07, right=0.98, top=0.92, bottom=0.14)
+    place_letters(fig)
+
     fig.savefig(os.path.join(out, "figS1.png"), dpi=240, bbox_inches="tight")
     plt.close(fig)
 
@@ -484,7 +546,7 @@ SENS = [("primary: human, WT, no mixtures", 2230, 508, 0.223),
 
 
 def fig_s2(out):
-    fig, ax = plt.subplots(1, 2, figsize=(17, 6.2),
+    fig, ax = plt.subplots(1, 2, figsize=(FIGW, 2.9),
                            gridspec_kw={"wspace": 0.06, "width_ratios": [1.25, 1.0]})
     y = np.arange(len(SENS))[::-1]
     base = 100 * SENS[0][2] / SENS[0][1]
@@ -492,15 +554,15 @@ def fig_s2(out):
     for (lab, n, k, _), yy in zip(SENS, y):
         r = 100 * k / n
         lo, hi = [100 * v for v in wilson(k, n)]
-        ax[0].plot([lo, hi], [yy, yy], color=DBLUE, linewidth=1.8, zorder=3)
+        ax[0].plot([lo, hi], [yy, yy], color=DBLUE, linewidth=1.0, zorder=3)
         ax[0].plot([lo, lo, hi, hi], [yy - .12, yy + .12, yy + .12, yy - .12],
                    " ", zorder=0)
         for e in (lo, hi):
-            ax[0].plot([e, e], [yy - .13, yy + .13], color=DBLUE, linewidth=1.8, zorder=3)
-        ax[0].scatter([r], [yy], s=70, color=DBLUE, zorder=4)
+            ax[0].plot([e, e], [yy - .13, yy + .13], color=DBLUE, linewidth=1.0, zorder=3)
+        ax[0].scatter([r], [yy], s=25, color=DBLUE, zorder=4)
         print("  %-34s %.1f%% [%.1f, %.1f]" % (lab.replace("$\\geq$", ">="), r, lo, hi))
     ax[0].axvline(base, color=RED, ls="--", linewidth=1.3, zorder=2)
-    ax[0].set_yticks(y); ax[0].set_yticklabels([s[0] for s in SENS], fontsize=11.5)
+    ax[0].set_yticks(y); ax[0].set_yticklabels([s[0] for s in SENS], fontsize=7)
     ax[0].set_xlabel("discordance (%)")
     ax[0].set_ylim(-0.7, len(SENS) - 0.3)
     letter(ax[0], "a"); tidy(ax[0])
@@ -508,7 +570,7 @@ def fig_s2(out):
     kv = [s[3] for s in SENS]
     ax[1].barh(y, kv, height=0.52, color=GREY, zorder=3)
     for v, yy in zip(kv, y):
-        ax[1].text(v + 0.008, yy, "%.3f" % v, va="center", fontsize=11.5)
+        ax[1].text(v + 0.008, yy, "%.3f" % v, va="center", fontsize=7)
     ax[1].axvline(SENS[0][3], color=RED, ls="--", linewidth=1.3, zorder=4)
     ax[1].set_yticks(y); ax[1].set_yticklabels([])
     ax[1].set_xlim(0, max(kv) * 1.22)            # headroom so no label is clipped
@@ -516,6 +578,8 @@ def fig_s2(out):
     ax[1].set_xlabel("Cohen's $\\kappa$")
     letter(ax[1], "b"); tidy(ax[1])
     fig.subplots_adjust(left=0.22, right=0.98, top=0.92, bottom=0.13)
+    place_letters(fig)
+
     fig.savefig(os.path.join(out, "figS2.png"), dpi=240, bbox_inches="tight")
     plt.close(fig)
 
@@ -559,7 +623,7 @@ def fig_s3(out):
           "%.1f%% exceed 1.0" % (len(ds), np.median(ds), 100 * (ds > 0.5).mean(),
                                  100 * (ds > 1.0).mean()))
 
-    fig, ax = plt.subplots(1, 2, figsize=(17, 6.0), gridspec_kw={"wspace": 0.22})
+    fig, ax = plt.subplots(1, 2, figsize=(FIGW, 2.9), gridspec_kw={"wspace": 0.26})
     lo, hi = -4.0, 4.5
     out_lo, out_hi = int((E.l10 < lo).sum()), int((E.l10 > hi).sum())
     ax[0].hist(E.l10, bins=np.arange(lo, hi + 0.25, 0.25), color=GREY, zorder=3)
@@ -569,25 +633,30 @@ def fig_s3(out):
     if out_lo or out_hi:
         ax[0].annotate("%d records below %g and %d above %g, not shown"
                        % (out_lo, lo, out_hi, hi),
-                       xy=(0.02, 0.96), xycoords="axes fraction", fontsize=10,
+                       xy=(0.02, 0.985), xycoords="axes fraction", fontsize=6.5,
                        color="#666666", va="top")
+        ax[0].set_ylim(top=ax[0].get_ylim()[1] * 1.22)
     print("S3  histogram range %g to %g; %d below, %d above"
           % (lo, hi, out_lo, out_hi))
     letter(ax[0], "a"); tidy(ax[0])
 
     ax[1].step(np.concatenate([[0], ds]),
                np.arange(len(ds) + 1) / len(ds), where="post",
-               color=DBLUE, linewidth=2.2, zorder=3)
-    for v, c, yy in [(0.5, LBLUE, 0.30), (1.0, RED, 0.16)]:
+               color=DBLUE, linewidth=1.2, zorder=3)
+    # Both labels hang to the right of the rightmost of the two lines: anchored
+    # at their own line, the 0.5 label ran underneath the 1.0 line.
+    for v, c, yy in [(0.5, LBLUE, 0.34), (1.0, RED, 0.18)]:
         ax[1].axvline(v, color=c, ls="--", linewidth=1.3, zorder=2)
         ax[1].annotate("%.0f%% exceed %.1f" % (100 * (ds > v).mean(), v),
-                       xy=(v, yy), xytext=(7, 0), textcoords="offset points",
-                       color=c, ha="left", va="center", fontsize=11.5)
+                       xy=(1.0, yy), xytext=(8, 0), textcoords="offset points",
+                       color=c, ha="left", va="center", fontsize=7)
     ax[1].set_xlabel("|$\\Delta$ log$_{10}$ EC$_{50}$| between sources")
     ax[1].set_ylabel("cumulative fraction")
     ax[1].set_ylim(0, 1.0)
     letter(ax[1], "b"); tidy(ax[1])
     fig.subplots_adjust(left=0.07, right=0.98, top=0.90, bottom=0.14)
+    place_letters(fig)
+
     fig.savefig(os.path.join(out, "figS3.png"), dpi=240, bbox_inches="tight")
     plt.close(fig)
 
@@ -595,17 +664,19 @@ def fig_s3(out):
 # ------------------------------------------------------------- supplement S4
 def fig_s4(aux, out):
     rel = pd.read_csv(os.path.join(aux, "M2OR_receptor_reliability.csv"))
-    fig, ax = plt.subplots(1, 2, figsize=(17, 6.0), gridspec_kw={"wspace": 0.22})
+    fig, ax = plt.subplots(1, 2, figsize=(FIGW, 2.9), gridspec_kw={"wspace": 0.26})
     n = np.arange(3, 121)
     ub = np.array([wilson(0, i)[1] for i in n])
-    ax[0].plot(n, ub, color=DBLUE, linewidth=2.2, zorder=3)
+    ax[0].plot(n, ub, color=DBLUE, linewidth=1.2, zorder=3)
     need = {}
-    for thr, c in [(0.15, RED), (0.10, LBLUE)]:
+    # The two thresholds sit close together on the curve, so their labels are
+    # offset in opposite directions rather than both up and to the right.
+    for thr, c, off in [(0.15, RED, (9, 7)), (0.10, LBLUE, (9, -12))]:
         k = int(n[np.argmax(ub <= thr)]); need[thr] = k
         ax[0].axhline(thr, color=c, ls="--", linewidth=1.2, zorder=2)
-        ax[0].scatter([k], [thr], s=70, color=c, zorder=4)
+        ax[0].scatter([k], [thr], s=25, color=c, zorder=4)
         ax[0].annotate("n = %d" % k, (k, thr), textcoords="offset points",
-                       xytext=(10, 9), color=c, fontsize=11.5)
+                       xytext=off, color=c, fontsize=7)
     ax[0].set_xlabel("cross-source comparisons with zero discordance")
     ax[0].set_ylabel("upper 95% Wilson bound")
     ax[0].set_ylim(0, 0.62)
@@ -623,17 +694,19 @@ def fig_s4(aux, out):
     ax[1].legend(handles=[Patch(facecolor=LBLUE, label="already certified"),
                           Patch(facecolor=DBLUE, label="observed"),
                           Patch(facecolor=RED, label="still needed")],
-                 loc="upper center", bbox_to_anchor=(0.5, -0.1), ncol=3,
+                 loc="upper center", bbox_to_anchor=(0.5, -0.22), ncol=3,
                  frameon=False)
     ax[1].axvline(thr, color="k", ls="--", linewidth=1.3, zorder=4)
-    ax[1].set_yticks(y); ax[1].set_yticklabels(z.rec, fontsize=11.5)
+    ax[1].set_yticks(y); ax[1].set_yticklabels(z.rec, fontsize=7)
     ax[1].set_xlabel("cross-source comparisons, all concordant")
     ax[1].set_ylim(-0.7, len(z) - 0.3)
     letter(ax[1], "b"); tidy(ax[1])
     print("\nS4  zero-discordance receptors: %d; %d comparisons certify at 0.15, "
           "%d at 0.10" % (int((rel.n_disc == 0).sum()), need[0.15], need[0.10]))
     print("S4  closest: " + ", ".join("%s %d" % (r, c) for r, c in zip(z.rec, z.n_cmp)))
-    fig.subplots_adjust(left=0.07, right=0.98, top=0.92, bottom=0.17)
+    fig.subplots_adjust(left=0.07, right=0.98, top=0.92, bottom=0.26)
+    place_letters(fig)
+
     fig.savefig(os.path.join(out, "figS4.png"), dpi=240, bbox_inches="tight")
     plt.close(fig)
 
@@ -652,8 +725,8 @@ def fig_controls(aux, bench, out):
     # Three panels above, two centred below: five in a row leaves each panel
     # about 1.4 in wide at the printed column width, where the axes stop being
     # readable.
-    fig = plt.figure(figsize=(16.5, 9.4))
-    gs = fig.add_gridspec(2, 6, wspace=0.92, hspace=0.30,
+    fig = plt.figure(figsize=(FIGW, 4.6))
+    gs = fig.add_gridspec(2, 6, wspace=0.92, hspace=0.46,
                           left=0.055, right=0.985, top=0.955, bottom=0.085)
     ax = [fig.add_subplot(gs[0, 0:2]), fig.add_subplot(gs[0, 2:4]),
           fig.add_subplot(gs[0, 4:6]), fig.add_subplot(gs[1, 1:3]),
@@ -662,12 +735,12 @@ def fig_controls(aux, bench, out):
     # a: full against size-matched training sets
     m = ts.dropna(subset=["matched"])
     ax[0].plot([0.3, 1.0], [0.3, 1.0], "--", color="k", linewidth=1.1, zorder=2)
-    ax[0].scatter(m.full_train, m.matched, s=62, color=GREY, zorder=3,
+    ax[0].scatter(m.full_train, m.matched, s=22, color=GREY, zorder=3,
                   edgecolor="white", linewidth=0.6)
     d = (m.matched - m.full_train).dropna()
     p = wilcoxon(d).pvalue if len(d) > 1 else float("nan")
     ax[0].annotate("$p$ = %.2f" % p, xy=(0.04, 0.93), xycoords="axes fraction",
-                   fontsize=11.5, va="top")
+                   fontsize=7, va="top")
     ax[0].set_xlabel("AUC, full training set")
     ax[0].set_ylabel("AUC, size-matched")
     ax[0].set_xlim(0.3, 1.0); ax[0].set_ylim(0.3, 1.0)
@@ -686,7 +759,7 @@ def fig_controls(aux, bench, out):
                   color=[DBLUE, LBLUE, RED][j], label=lab, zorder=3)
         print("  %-10s " % lab + "  ".join("%s %.3f" % (k, x) for k, x in zip(names, v)))
     ax[1].set_xticks(range(len(names)))
-    ax[1].set_xticklabels(["RF", "Log", "GB"], fontsize=11.5)
+    ax[1].set_xticklabels(["RF", "Log", "GB"], fontsize=7)
     ax[1].set_ylabel("AUC, held-out source")
     ax[1].set_ylim(0.4, None)
     ax[1].legend(loc="upper center", bbox_to_anchor=(0.5, -0.115), ncol=3,
@@ -697,20 +770,20 @@ def fig_controls(aux, bench, out):
     groups = ["broad screen", "targeted study"]
     data = [dg.auc[dg.group == g].values for g in groups]
     bp = ax[2].boxplot(data, widths=0.45, patch_artist=True,
-                       medianprops=dict(color="k", linewidth=1.8))
+                       medianprops=dict(color="k", linewidth=1.0))
     for b, c in zip(bp["boxes"], [DBLUE, GREY]):
         b.set_facecolor(c); b.set_alpha(0.55); b.set_edgecolor("#555555")
     for i, v in enumerate(data):
         ax[2].scatter(np.full(len(v), i + 1)
                       + np.random.default_rng(3).uniform(-.09, .09, len(v)),
-                      v, s=30, color="#333333", alpha=0.6, zorder=4, linewidth=0)
+                      v, s=11, color="#333333", alpha=0.6, zorder=4, linewidth=0)
     pm = mannwhitneyu(data[0], data[1]).pvalue
     ax[2].axhline(0.5, color="k", ls=":", linewidth=1.1)
-    ax[2].annotate("$p$ = %.2f" % pm, xy=(0.04, 0.93), xycoords="axes fraction",
-                   fontsize=11.5, va="top")
+    ax[2].annotate("$p$ = %.2f" % pm, xy=(0.98, 0.985), xycoords="axes fraction",
+                   fontsize=7, va="top", ha="right")
     ax[2].set_xticks([1, 2])
     ax[2].set_xticklabels(["broad\nscreens\n(n=%d)" % len(data[0]),
-                           "targeted\nstudies\n(n=%d)" % len(data[1])], fontsize=11)
+                           "targeted\nstudies\n(n=%d)" % len(data[1])], fontsize=7)
     ax[2].set_ylabel("AUC, held-out source")
     print("S5c study design: broad %.3f (n=%d), targeted %.3f (n=%d), p=%.2f"
           % (data[0].mean(), len(data[0]), data[1].mean(), len(data[1]), pm))
@@ -718,12 +791,12 @@ def fig_controls(aux, bench, out):
 
     # d: does label discordance predict transfer loss?
     rho, pr = spearmanr(sp.disc, sp.loss)
-    ax[3].scatter(sp.disc, sp.loss, s=52, color=GREY, zorder=3,
+    ax[3].scatter(sp.disc, sp.loss, s=18, color=GREY, zorder=3,
                   edgecolor="white", linewidth=0.6)
     ax[3].axhline(0, color="k", ls=":", linewidth=1.1)
     ax[3].annotate("Spearman $\\rho$ = %+.2f\n$p$ = %.2f  ($n$ = %d)"
                    % (rho, pr, len(sp)), xy=(0.04, 0.95),
-                   xycoords="axes fraction", fontsize=11.5, va="top")
+                   xycoords="axes fraction", fontsize=7, va="top")
     ax[3].set_xlabel("label discordance on shared pairs")
     ax[3].set_ylabel("transfer loss (AUC)")
     print("S5d discordance vs loss: rho %+.2f, p %.2f, n %d" % (rho, pr, len(sp)))
@@ -735,10 +808,10 @@ def fig_controls(aux, bench, out):
     lim = [min(lt.auc_observed.min(), lt.auc_latent.min()) - 0.03,
            max(lt.auc_observed.max(), lt.auc_latent.max()) + 0.03]
     ax[4].plot(lim, lim, "--", color="k", linewidth=1.1, zorder=2)
-    ax[4].scatter(lt.auc_observed, lt.auc_latent, s=62, color=RED, zorder=3,
+    ax[4].scatter(lt.auc_observed, lt.auc_latent, s=22, color=RED, zorder=3,
                   edgecolor="white", linewidth=0.6)
     ax[4].annotate("mean %+.3f\n$p$ = %.3f  ($n$ = %d)" % (d2.mean(), pw, len(d2)),
-                   xy=(0.04, 0.95), xycoords="axes fraction", fontsize=11.5, va="top")
+                   xy=(0.04, 0.95), xycoords="axes fraction", fontsize=7, va="top")
     ax[4].set_xlabel("AUC, observed labels")
     ax[4].set_ylabel("AUC, latent-truth labels")
     ax[4].set_xlim(lim); ax[4].set_ylim(lim)
@@ -747,6 +820,8 @@ def fig_controls(aux, bench, out):
           % (lt.auc_observed.mean(), lt.auc_latent.mean(), d2.mean(),
              int((d2 > 0).sum()), len(d2), pw))
     letter(ax[4], "e"); tidy(ax[4])
+
+    place_letters(fig)
 
     fig.savefig(os.path.join(out, "f5.png"), dpi=240, bbox_inches="tight")
     plt.close(fig)

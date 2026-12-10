@@ -35,7 +35,19 @@ run_benchmark.py      the harness: folds -> leakage audit -> evaluate -> report
 verify.py             independent re-implementation of the headline label statistics
 dose_stats.py         label composition and dose dependence
 controls.py           study-design split and Dawid-Skene relabelling controls
-paper_figures.py      regenerates every figure in the paper and the supplement
+within_receptor.py    splits each pooled AUC into within- and between-receptor parts
+pair_weight.py        the weight w per fold, from the fold tables alone (no fitting)
+composition_stress.py resamples test-set composition with predictions held fixed
+screening_utility.py  per-receptor precision@k, enrichment and hits per assay budget
+model_selection.py    selection-rule comparison on the released per-fold results
+nested_selection.py   the same check with the outer fold excluded from every fit
+score_offset.py       per-receptor score offsets: screen fixed, pooled AUROC moved
+ablation_receptor_specificity.py  refits the booster without the receptor indicator
+pretrained_arm.py     the same analysis on a pretrained language model's embedding
+concentration_control.py  does conditioning on the screening concentration help?
+public_dti_decomp.py  the same measurement on three published DTI benchmarks
+paper_figures.py      regenerates the supplement's benchmark figures (S5-S9)
+nc_figures.py         regenerates the six main-text figures, from released tables
 agreement_trend.py    has cross-source agreement improved over two decades?
 M2OR_20230428.csv     the M2OR release analysed (42 MB, redistributed unmodified)
 ikey_smiles.csv       InChIKey -> SMILES, resolved from PubChem
@@ -67,7 +79,8 @@ pip install -r requirements.txt
 
 Python 3.10+. No GPU is used; everything is scikit-learn on CPU. `statsmodels`
 is needed only for the odds-ratio models in `dose_stats.py` and `matplotlib`
-only for `paper_figures.py`.
+only for `paper_figures.py` and `nc_figures.py`; `transformers` and
+`torch` only for `pretrained_arm.py`.
 
 ## Run, in order
 
@@ -181,7 +194,24 @@ order; odds ratios 3.89, 12.34 and 73.1 per log10 uM; 1,854 replicated pairs
 splitting into 1,334 unanimously negative, 54 unanimously positive and 466
 contested.
 
-### 7. Figures
+### 7. Within- and between-receptor decomposition (about 45 minutes)
+
+```bash
+python within_receptor.py --bench bench_out --out bench_out
+```
+
+Re-fits the same four models on the same folds and splits each fold's pooled
+AUC exactly into the part carried by positive-negative pairs that share a
+receptor and the part carried by pairs from different receptors. Writes
+`within_receptor.csv` (one row per fold and model) and
+`within_receptor_summary.json`. Asserts the decomposition identity and the
+pooled AUC against `roc_auc_score` on every one of the 188 fold-model
+combinations, so it fails rather than prints if the splits have drifted.
+Expected highlights: the share of pairs sharing a receptor is 0.0033 on T1,
+0.181 on T2 and 0.404 on T3; the receptor prior's within-receptor AUC is 0.500
+throughout, by construction; gradient boosting's is 0.668, 0.623 and 0.655.
+
+### 8. Figures
 
 ```bash
 python paper_figures.py --results bench_out/results.csv \
@@ -189,14 +219,15 @@ python paper_figures.py --results bench_out/results.csv \
     --aux <dir with the released result tables> --out figs
 ```
 
-Writes the four main-text figures and the four supplementary ones, and prints
+Writes the five main-text figures, the four supplementary ones and the table-of-
+contents graphic, and prints
 every quantity it draws so the figures can be checked against the text without
 opening them. `--bench` points at the harness output and supplies `records.csv`
 and the fold tables, which Figure 1a needs to draw how each task cuts the data;
 it defaults to `bench_out`. `--aux` is only needed for the receptor-certification
 figure.
 
-### 8. Controls on the new-source result (about 20 minutes)
+### 9. Controls on the new-source result (about 20 minutes)
 
 ```bash
 python controls.py --out bench_out
@@ -283,13 +314,80 @@ The database itself is a separate work and should be cited too:
 > molecular mechanisms of olfaction. *Nucleic Acids Research* **2024**, 52 (D1),
 > D1370-D1379. https://doi.org/10.1093/nar/gkad886
 
-## External validation on ChEMBL
+## The same measurement on published benchmarks
 
-`external_validation/` rebuilds this harness, unmodified, on ChEMBL, under a
-specification frozen before any ChEMBL record was collected. Two of its four
-pre-specified outcomes transfer and two do not; the ranking result does not, and
-the paper confines that claim to M2OR accordingly. See
-`external_validation/README.md` and section 11 of the Supplementary Information.
+`public_dti_decomp.py` applies the decomposition to three drug-target
+interaction benchmarks assembled by other groups -- BindingDB, BioSNAP and
+Human -- in the splits distributed with
+[DrugBAN](https://github.com/peizhenbai/DrugBAN), which its published in-domain
+experiments consume. Clone that repository and point the script at its
+`datasets` directory:
+
+```
+python public_dti_decomp.py --root /path/to/DrugBAN/datasets --out results --no-learner
+```
+
+`--no-learner` runs the half that needs no fitting and finishes in seconds: the
+weight `w`, computed from the released test labels alone, and the target-only
+prior, computed from the training labels alone. That is enough to audit any
+benchmark of this shape for the effect the paper describes. Dropping the flag
+additionally fits a Morgan-fingerprint gradient booster so the table carries one
+chemistry-aware model; it is a measurement of those benchmarks, not a
+reimplementation of any published method. Every pooled value is asserted against
+`roc_auc_score` before it is printed. Output: `results/public_dti_decomposition.csv`.
+
+## A published deep model on the same splits
+
+`drugban/` trains DrugBAN itself on the splits it is distributed with, five
+seeds on each of BindingDB and BioSNAP, and decomposes the result. The
+published implementation requires DGL; `drugban/drugban_gpu.py` reimplements
+the training loop without it, and `drugban/README.md` states what that changes
+and what it does not. The reproduction lands at 0.9619 pooled AUROC on
+BindingDB against the published 0.960, and 0.9059 on BioSNAP against 0.903.
+
+```
+python3 drugban/decompose_drugban.py --runs results/drugban --out results/drugban/drugban_decomposition.csv
+```
+
+reproduces `results/drugban/drugban_decomposition.csv` from the released
+per-seed predictions alone, without a GPU and without retraining anything. The
+three predictions fixed before those runs are in
+`drugban/PRESPECIFICATION.md`, with their digest and its rule in
+`drugban/FROZEN.txt`.
+
+## Exact versions
+
+`requirements.txt` gives the minimum versions the code needs.
+`ENVIRONMENT.txt` records the versions that actually produced the released
+numbers, separately for the analysis environment and for the GPU on which
+DrugBAN was trained.
+
+## External panels
+
+`external_validation/` rebuilds this harness, unmodified, on a ten-kinase
+ChEMBL panel, under a specification frozen before any ChEMBL record was
+collected. Two of its four pre-specified outcomes transfer and two do not; the
+ranking result does not, and the paper confines that claim to M2OR accordingly.
+See `external_validation/README.md` and section 12 of the Supplementary
+Information.
+
+`results/gpcr/` holds the third panel: the 60 highest-activity human
+non-olfactory Class A GPCR targets in ChEMBL. Its specification
+(`PRESPECIFICATION.md`, with its SHA-256 digest in `FROZEN.txt`) was written and
+hashed **before any GPCR record was queried**, and states the selection rule,
+the collection filters, a stopping rule and three numeric predictions. The
+outcomes were appended to that file afterwards; the text stating the predictions
+is unchanged and the digest covers it, so a reader can verify that the
+predictions were not rewritten once the answers were known. `FROZEN.txt` says
+exactly how much of the file the digest covers, because the outcome was
+appended below it and the digest of the whole file therefore differs;
+`verify_prespecifications.py` at the repository root applies that rule and the
+DrugBAN one in a single command. What the digest
+cannot establish is *when* the document was written: it fixes content, not time,
+and we did not deposit it with a timestamping service before running the panel.
+All three predictions held. `select_gpcr.py`, `collect.py` and
+`gpcr_benchmark.py` reproduce the panel and the run; section 2.13 of the
+Supplementary Information reports it in full.
 
 ## Licence
 

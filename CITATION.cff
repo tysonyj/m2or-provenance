@@ -13,9 +13,14 @@ abstract: >-
   that regenerates every figure in the accompanying paper.
 type: software
 license: Apache-2.0
-version: 1.0.0
-date-released: "2026-11-17"
-repository-code: "https://github.com/REPLACE_ME/m2or-provenance"
+version: 1.2.0
+date-released: "2026-12-11"
+repository-code: "https://github.com/tysonyj/m2or-provenance"
+doi: 10.5281/zenodo.24297844
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.24297844
+    description: "Concept DOI; resolves to the most recent version."
 keywords:
   - benchmark
   - evaluation methodology
@@ -35,7 +40,7 @@ authors:
     given-names: Myungsik
     affiliation: "CBRN Defense Research Institute, Ministry of National Defense, Republic of Korea"
   - family-names: Kim
-    given-names: Jeoungyun
+    given-names: Jeongyun
     affiliation: "CBRN Defense Research Institute, Ministry of National Defense, Republic of Korea"
   - family-names: Yoo
     given-names: Jin

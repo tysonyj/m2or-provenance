@@ -1,0 +1,46 @@
+Exact versions of the two environments that produced the released numbers.
+requirements.txt gives the minimum versions the code needs; this file records
+what was actually run, which is what a reader reproducing a specific figure
+should match first.
+
+ANALYSIS ENVIRONMENT
+  Everything in results/ except results/drugban/: the benchmark harness, the
+  decomposition, the screening tables, the nested selection, the composition
+  and score-offset stress tests, the GPCR and ChEMBL panels, and every figure.
+
+  python        3.13.18   (Linux x86_64, glibc 2.39)
+  numpy         2.5.3
+  pandas        3.0.5
+  scipy         1.18.1
+  scikit-learn  1.9.1
+  rdkit         2026.09.2
+  matplotlib    3.11.2
+  statsmodels   0.15.0
+
+  scikit-learn's estimators are used at fixed settings with no hyperparameter
+  search, so a different minor version can move the third decimal of a learner
+  column without changing any ordering; the target prior is deterministic and
+  independent of the library entirely.
+
+DRUGBAN TRAINING ENVIRONMENT
+  results/drugban/ only: five seeds on each of BindingDB and BioSNAP, trained
+  on the splits distributed with DrugBAN at its published configuration.
+
+  device        NVIDIA GeForce RTX 5060 Ti, CUDA, under WSL2
+  torch         with CUDA; DGL is not installed and is not used
+  epochs        100 per run, best epoch selected on the validation split
+  runtime       about 130 min per BindingDB run and 73 min per BioSNAP run when
+                at most two runs shared the GPU; four concurrent runs were
+                slower per run, 423 and 302 min, which is GPU scheduling and
+                not a property of the model
+
+  drugban/drugban_gpu.py reimplements the training loop without DGL, which the
+  published code requires; drugban/README.md states what that changes and what
+  it does not. The reproduction is checked against the published figures in the
+  manuscript: 0.9619 against 0.960 on BindingDB and 0.9059 against 0.903 on
+  BioSNAP, differences of 0.0019 and 0.0029.
+
+WHAT IS NOT PINNED
+  The container these analyses ran in is not published as an image. The two
+  lists above are the versions reported by the interpreters that produced the
+  released CSV files, recorded on 2026-12-10.

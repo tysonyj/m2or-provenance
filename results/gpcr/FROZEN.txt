@@ -1,0 +1,23 @@
+PRESPECIFICATION.md
+sha256 65aa4fe6f45c3ca1a94413854e0316a145ec3c30a773c97740bada64fbcd39a0
+hashed_at 2026-12-09T00:00:35Z
+covers_bytes 0..5244
+
+The digest covers the document as written before any GPCR activity record was
+collected: the first 5244 bytes of PRESPECIFICATION.md, which is everything
+above the appended outcome section. The outcome was appended afterwards,
+preceded by a horizontal rule, so the digest of the whole released file differs
+and is
+
+  51ed048000be12aa0b6fc55d6cca95508ec67dbe7a1591ed810faeb2545baa76
+
+To check the prespecified text:
+
+  head -c 5244 PRESPECIFICATION.md | sha256sum
+
+An earlier copy of this file gave the digest without saying what it covered, so
+a reader hashing the whole file found a mismatch. Nothing above byte 5244 has
+changed: the six bytes between that boundary and the outcome heading are the
+newline, the rule "---" and the blank line written as part of the append.
+Verified on 2026-12-10 by verify_prespecifications.py, which is released beside
+this file and checks this digest and the DrugBAN one in the same run.
