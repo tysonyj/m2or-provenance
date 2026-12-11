@@ -156,7 +156,9 @@ def main():
     ap.add_argument("--no-learner", action="store_true",
                     help="skip the fingerprint model; w and the prior need none")
     a = ap.parse_args()
-    from sklearn.ensemble import HistGradientBoostingClassifier
+    from sklearn.ensemble import (HistGradientBoostingClassifier,
+                                  RandomForestClassifier)
+    from sklearn.linear_model import LogisticRegression
 
     tcol, ycol = "Protein", "Y"
     rows = []
@@ -185,10 +187,25 @@ def main():
                 Xtr, ftr = build(train)
                 Xte, fte = build(test)
                 ytr = ftr[ycol].values.astype(int)
-                m = HistGradientBoostingClassifier(max_iter=150, random_state=0)
-                m.fit(Xtr, ytr)
-                p_gb = m.predict_proba(Xte)[:, 1]
-                arms["MorganHistGB"] = (p_gb, fte, fte[ycol].values.astype(int))
+                # The same three learners the paper uses throughout, at the
+                # same fixed settings (run_benchmark.py reference_models), so
+                # that this is the paper's own model set applied to someone
+                # else's benchmark rather than a set chosen here.
+                yte = fte[ycol].values.astype(int)
+                for nm, mk in [
+                        ("MorganHistGB",
+                         lambda: HistGradientBoostingClassifier(
+                             max_iter=150, random_state=0)),
+                        ("MorganLogistic",
+                         lambda: LogisticRegression(
+                             max_iter=1500, C=0.1, class_weight="balanced")),
+                        ("MorganRandomForest",
+                         lambda: RandomForestClassifier(
+                             n_estimators=150, min_samples_leaf=3, n_jobs=-1,
+                             random_state=0, class_weight="balanced"))]:
+                    mm = mk()
+                    mm.fit(Xtr, ytr)
+                    arms[nm] = (mm.predict_proba(Xte)[:, 1], fte, yte)
 
             for name, (p, frame, yy) in arms.items():
                 d = decompose(yy, p, frame[tcol].values)

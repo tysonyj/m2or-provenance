@@ -46,8 +46,14 @@ ablation_receptor_specificity.py  refits the booster without the receptor indica
 pretrained_arm.py     the same analysis on a pretrained language model's embedding
 concentration_control.py  does conditioning on the screening concentration help?
 public_dti_decomp.py  the same measurement on three published DTI benchmarks
+public_dti_seed_sweep.py   refits every stochastic reference model at seeds 0-4
+public_dti_families.py     four further model families, fixed settings, untuned
+public_dti_inversions.py   which model pairs invert, over all seed combinations
+public_dti_rule.py         the sign test on nine predictors, and Figure 7
+public_dti_bootstrap.py    cluster bootstrap over test targets, scores held fixed
+public_dti_bootstrap_analysis.py  what that bootstrap resolves and what it does not
 paper_figures.py      regenerates the supplement's benchmark figures (S5-S9)
-nc_figures.py         regenerates the six main-text figures, from released tables
+nc_figures.py         regenerates the seven main-text figures, from released tables
 agreement_trend.py    has cross-source agreement improved over two decades?
 M2OR_20230428.csv     the M2OR release analysed (42 MB, redistributed unmodified)
 ikey_smiles.csv       InChIKey -> SMILES, resolved from PubChem
@@ -335,6 +341,49 @@ additionally fits a Morgan-fingerprint gradient booster so the table carries one
 chemistry-aware model; it is a measurement of those benchmarks, not a
 reimplementation of any published method. Every pooled value is asserted against
 `roc_auc_score` before it is printed. Output: `results/public_dti_decomposition.csv`.
+
+## Nine predictors, and which pairs a pooled AUROC orders backwards
+
+Differencing the identity over two models shows that a pooled AUROC and a
+within-target one order a pair oppositely exactly when
+`dWithin * (w*dWithin + (1-w)*dBetween) < 0`, which at `w < 0.002` is the sign
+test `sign(dBetween) != sign(dWithin)`. That much is algebra. What is not is
+whether the ordering reaches a *screen*, so the test is fixed as a prediction
+about screening inversions and then run on nine predictors:
+
+```
+python public_dti_seed_sweep.py --root /path/to/DrugBAN/datasets   # seeds 0-4
+python public_dti_families.py   --root /path/to/DrugBAN/datasets   # 4 families
+python public_dti_inversions.py --root /path/to/DrugBAN/datasets   # pair matrix
+python public_dti_rule.py       --root /path/to/DrugBAN/datasets   # test + Fig 7
+```
+
+`public_dti_families.py` adds naive Bayes, a linear SVM, extra trees and a
+multilayer perceptron at fixed settings, untuned, so no family is selected on
+the outcome. `public_dti_inversions.py` compares every cross-seed combination
+of the two models in a pair rather than pairing seeds in order.
+`public_dti_rule.py` writes `results/public_dti_nine.csv`,
+`results/public_dti_rule.csv` and `figures/figS10.png`, the paper's Figure 7.
+
+Two sources of variation are kept apart. The sweeps above vary the training
+draw on one fixed test set; `public_dti_bootstrap.py` varies the test set
+instead, resampling the eligible screens with replacement over 1000 replicates
+with every model's fitted scores held fixed, so a target drawn twice counts as
+two screens:
+
+```
+python public_dti_bootstrap.py --root /path/to/DrugBAN/datasets --replicates 1000
+python public_dti_bootstrap_analysis.py
+```
+
+Fitted scores are cached beside the output, so re-running the replicate loop
+does not refit anything. `public_dti_bootstrap_analysis.py` reports how often
+each inversion reproduces under target resampling and, for the four pairs the
+sign test misses, whether the screening difference is resolved away from zero.
+Six of the seven inverting cells inside those four pairs are not; the one that
+is, gradient boosting against the MLP on EF@5%, is a screening measure that
+genuinely does not follow within-target discrimination. Outputs:
+`results/public_dti_bootstrap.csv`, `..._pairs.csv`, `..._exceptions.csv`.
 
 ## A published deep model on the same splits
 

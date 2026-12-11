@@ -773,9 +773,14 @@ def fig7(res, out):
     # than take a standard deviation on trust.
     dpath = os.path.join(res, "drugban", "drugban_decomposition.csv")
     RAW = pd.read_csv(dpath) if os.path.exists(dpath) else None
-    DB = (RAW.groupby("dataset")[RAW.select_dtypes("number").columns]
-          .agg(["mean", "std"]) if RAW is not None else None)
     NSEED = int(RAW.seed.nunique()) if RAW is not None else 0
+    # Every predictor is summarised over the same five seeds. Reporting a
+    # stochastic learner from one fit beside a five-seed mean is not a
+    # like-for-like comparison, and on enrichment a single draw of the booster
+    # sits more than a standard deviation from its own mean.
+    SUM = pd.read_csv(os.path.join(res, "public_dti_summary.csv")) \
+            .set_index(["dataset", "model"])
+    SWEEP = pd.read_csv(os.path.join(res, "public_dti_seed_sweep.csv"))
 
     # Mean attainable EF@5% per benchmark: each eligible screen is bounded by
     # min(k5, n_pos) / (k5 * prevalence), using the same eligibility rule and
@@ -829,10 +834,18 @@ def fig7(res, out):
                  labelspacing=0.35, bbox_to_anchor=(1.0, -0.02))
     tidy(ax[0]); letter(ax[0], "a")
 
-    # b-d: the same three predictors, three ways of scoring them.
+    # b-d: five predictors, three ways of scoring them. The two extra
+    # learners are the paper's own reference models at the same fixed settings
+    # (run_benchmark.py), added so that the public benchmarks carry the same
+    # model set as the panels built here.
     # Human carries a single screen with at least ten records and both classes,
     # so its screening column is not reported anywhere in this paper; the figure
     # omits it rather than drawing a bar the text says not to read.
+    ARMS = [("TargetPrior", "target-only prior", PRIOR),
+            ("MorganLogistic", "logistic", LBLUE),
+            ("MorganRandomForest", "random forest", GREY),
+            ("MorganHistGB", "gradient boosting", DBLUE),
+            ("DrugBAN", "DrugBAN (%d seeds)" % NSEED, DEEP)]
     MEAS = [("auc_pooled", "pooled AUROC", None, None),
             ("auc_within", "within-target AUROC", None, None),
             ("ef_5", "enrichment at 5%", 1.0, ("bindingdb", "biosnap"))]
@@ -842,88 +855,84 @@ def fig7(res, out):
         dss = [d for d in NAMES if not np.isnan(R.loc[(d, "TargetPrior"), col])
                and (only is None or d in only)]
         x = np.arange(len(dss))
-        pv = [R.loc[(d, "TargetPrior"), col] for d in dss]
-        lv = [R.loc[(d, "MorganHistGB"), col] for d in dss]
-        # three bars per benchmark, side by side and non-overlapping
-        W, OFF = 0.26, 0.27
-        A.bar(x - OFF, pv, W, color=PRIOR, zorder=3,
-              label="target-only prior" if j == 0 else None)
-        A.bar(x, lv, W, color=LEARN, zorder=3,
-              label="fingerprint model" if j == 0 else None)
-        # DrugBAN was not trained on Human (one eligible screen, and the
-        # prespecification named only the other two), so its bar is absent
-        # there rather than invented.
-        dv = de = None
-        if DB is not None:
-            dv = [float(DB.loc[d, (col, "mean")]) if d in DB.index else np.nan
-                  for d in dss]
-            de = [float(DB.loc[d, (col, "std")]) if d in DB.index else 0.0
-                  for d in dss]
-            A.bar(x + OFF, dv, W, color=DEEP, zorder=3,
-                  yerr=de, error_kw=dict(lw=0.8, capsize=1.6),
-                  label="DrugBAN (%d seeds)" % NSEED if j == 0 else None)
+        W = 0.155
+        offs = np.linspace(-2, 2, len(ARMS)) * (W + 0.012)
+        vals = {}
+        for (arm, albl, c), off in zip(ARMS, offs):
+            v, e = [], []
+            for d in dss:
+                if (d, arm) in SUM.index:
+                    v.append(float(SUM.loc[(d, arm), col]))
+                    e.append(float(SUM.loc[(d, arm), col + "_sd"]))
+                else:                      # Human: no five-seed sweep for it
+                    v.append(R.loc[(d, arm), col] if (d, arm) in R.index
+                             else np.nan)
+                    e.append(0.0)
+            A.bar(x + off, v, W, color=c, zorder=3, yerr=e,
+                  error_kw=dict(lw=0.7, capsize=1.2),
+                  label=albl if j == 0 else None)
+            src = (RAW.rename(columns={"dataset": "dataset"})
+                   if arm == "DrugBAN" else
+                   SWEEP[SWEEP.model == arm])
             for xi, d in enumerate(dss):
-                if d not in set(RAW.dataset):
+                if src is None or d not in set(src.dataset):
                     continue
-                pts = RAW[RAW.dataset == d][col].to_numpy(float)
-                A.scatter(np.full(len(pts), xi + OFF), pts, s=3.0,
-                          facecolor="white", edgecolor="#1b3d2a",
-                          linewidths=0.45, zorder=5, clip_on=False,
-                          label="individual seeds" if (j == 0 and xi == 0)
+                pts = src[src.dataset == d][col].to_numpy(float)
+                if len(pts) < 2:
+                    continue
+                A.scatter(np.full(len(pts), xi + off), pts, s=2.0,
+                          facecolor="white", edgecolor="#333333",
+                          linewidths=0.35, zorder=5, clip_on=False,
+                          label="individual seeds"
+                          if (j == 0 and xi == 0 and arm == "DrugBAN")
                           else None)
+            vals[arm] = (v, off)
         if ref is not None:
             A.axhline(ref, color="k", ls=":", linewidth=0.9, zorder=2)
             A.annotate("chance", xy=(0.012, ref),
                        xycoords=("axes fraction", "data"),
                        xytext=(0, 2), textcoords="offset points", fontsize=6.8,
                        ha="left", va="bottom", color="#555555")
-            # Each screen is bounded by its own prevalence, EF_max,r <= 1/p_r,
-            # so the ceiling is the mean of those bounds over eligible screens
-            # and not 1 / the benchmark-wide positive rate.
             for xi, d in enumerate(dss):
-                A.plot([xi - 0.42, xi + 0.42], [CEIL[d]] * 2, ls=(0, (4, 2)),
+                A.plot([xi - 0.46, xi + 0.46], [CEIL[d]] * 2, ls=(0, (4, 2)),
                        color="#777777", lw=0.9, zorder=4)
-                A.annotate("%.2f" % CEIL[d], xy=(xi + 0.42, CEIL[d]),
+                A.annotate("%.2f" % CEIL[d], xy=(xi + 0.46, CEIL[d]),
                            xytext=(2, 0), textcoords="offset points",
                            fontsize=5.8, ha="left", va="center",
                            color="#777777")
         if col == "auc_within":
             A.axhline(0.5, color="k", ls=":", linewidth=0.9, zorder=2)
-        fmt = "%.2f" if col == "ef_5" else "%.3f"
         if is_auc:
-            # An AUROC cannot exceed 1, so the axis stops there; value labels
-            # sit inside the bars rather than pushing the axis past 1.
             A.set_ylim(0, 1.0)
             A.set_yticks([0, 0.25, 0.5, 0.75, 1.0])
         else:
-            top = max([max(pv), max(lv)]
-                      + ([np.nanmax(dv)] if dv is not None
-                         and not np.all(np.isnan(dv)) else [])
+            top = max([np.nanmax(v) for v, _ in vals.values()]
                       + [CEIL[d] for d in dss if d in CEIL])
             A.set_ylim(0, top * 1.10)
-        for xi, (a_, b_) in enumerate(zip(pv, lv)):
-            trio = [(-OFF, a_), (0.0, b_)]
-            if dv is not None and not np.isnan(dv[xi]):
-                trio.append((OFF, dv[xi]))
-            for off, val in trio:
+        # Five bars per group leave no room for a horizontal label, so the
+        # value is written up the bar instead of across it.
+        fmt = "%.2f" if col == "ef_5" else "%.3f"
+        for arm, (v, off) in vals.items():
+            for xi, val in enumerate(v):
+                if np.isnan(val):
+                    continue
                 A.annotate(fmt % val, xy=(xi + off, val), ha="center",
-                           textcoords="offset points", fontsize=5.8,
-                           xytext=(0, -3), va="top", color="white", zorder=6)
+                           textcoords="offset points", fontsize=4.9,
+                           xytext=(0, -2.5), va="top", color="white",
+                           rotation=90, zorder=6)
         A.set_xticks(x)
         A.set_xticklabels([NAMES[d] for d in dss], fontsize=7.4)
         A.set_ylabel(lab, fontsize=8.0)
         if j == 0:
-            A.legend(frameon=False, fontsize=7.0, loc="upper left", ncol=2,
-                     handlelength=1.1, borderpad=0.1, columnspacing=1.4,
-                     bbox_to_anchor=(-0.02, -0.14))
+            A.legend(frameon=False, fontsize=6.0, loc="upper left", ncol=3,
+                     handlelength=1.0, borderpad=0.1, columnspacing=1.0,
+                     handletextpad=0.4, bbox_to_anchor=(-0.02, -0.14))
         tidy(A); letter(A, "bcd"[j])
         print("F7%s  %s" % ("bcd"[j], lab))
-        for d, a_, b_ in zip(dss, pv, lv):
-            print("     %-11s prior %.3f  model %.3f" % (NAMES[d], a_, b_))
-        if dv is not None:
-            print("     DrugBAN     " + "  ".join(
-                "%s %.4f+-%.4f" % (NAMES[d], m_, e_)
-                for d, m_, e_ in zip(dss, dv, de) if not np.isnan(m_)))
+        for arm, (v, _) in vals.items():
+            print("     %-19s " % arm + "  ".join(
+                "%s %.4f" % (NAMES[d], x_) for d, x_ in zip(dss, v)
+                if not np.isnan(x_)))
 
     save(fig, out, "nc7.png")
 
