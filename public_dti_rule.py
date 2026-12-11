@@ -97,6 +97,50 @@ def main():
     return SU, PR
 
 
+
+def place_labels(ax, texts, pts, pad=1.4):
+    """Put each point label where it collides with nothing already placed.
+
+    The two panels have different geometry, so one hand-tuned offset per model
+    cannot serve both. Each label is tried at eight offsets in order of
+    preference and keeps the first that clears every point marker, every label
+    already placed and the axes edges; if none clears, the least-overlapping
+    one is kept.
+    """
+    fig = ax.figure
+    fig.canvas.draw()
+    rend = fig.canvas.get_renderer()
+    CAND = [(4, 3, "left"), (-4, 3, "right"), (4, -8, "left"),
+            (-4, -8, "right"), (4, 8, "left"), (-4, 8, "right"),
+            (0, 9, "center"), (0, -11, "center")]
+    pix = [ax.transData.transform(p) for p in pts]
+    taken, lim = [], ax.get_window_extent()
+
+    def grow(bb):
+        return bb.expanded(1.0 + pad / max(bb.width, 1),
+                           1.0 + pad / max(bb.height, 1))
+
+    for t in texts:
+        best, best_cost = None, None
+        for dx, dy, ha in CAND:
+            t.set_position((dx, dy))
+            t.set_ha(ha)
+            fig.canvas.draw()
+            bb = grow(t.get_window_extent(rend))
+            cost = sum(bb.overlaps(o) for o in taken) * 10
+            cost += sum(bb.x0 <= px <= bb.x1 and bb.y0 <= py <= bb.y1
+                        for px, py in pix) * 10
+            cost += 0 if lim.contains(bb.x0, bb.y0) and lim.contains(bb.x1, bb.y1) else 3
+            if best_cost is None or cost < best_cost:
+                best, best_cost = (dx, dy, ha), cost
+            if cost == 0:
+                break
+        t.set_position(best[:2])
+        t.set_ha(best[2])
+        fig.canvas.draw()
+        taken.append(grow(t.get_window_extent(rend)))
+
+
 def figure(SU, out=None):
     """within against between for the nine predictors: the rule as geometry."""
     import matplotlib
@@ -105,6 +149,7 @@ def figure(SU, out=None):
     plt.rcParams.update({"font.size": 8, "font.family": "DejaVu Sans",
                          "axes.linewidth": 0.8})
     fig, ax = plt.subplots(1, 2, figsize=(7.09, 3.1))
+    panels = []
     for k, (ds, name) in enumerate((("bindingdb", "BindingDB"),
                                     ("biosnap", "BioSNAP"))):
         A = ax[k]
@@ -118,25 +163,27 @@ def figure(SU, out=None):
                        lw=0.5, alpha=0.35, zorder=1)
         A.scatter(xs, ys, s=34, color="#1f4e79", zorder=3, edgecolor="white",
                   linewidth=0.7)
-        # labels placed by hand where the points crowd
-        OFF = {"MorganRandomForest": (-5, 4, "right"),
-               "MorganExtraTrees": (5, -7, "left"),
-               "MorganHistGB": (5, -8, "left"),
-               "MorganLogistic": (5, -8, "left")}
-        for m, x, y in zip(ORDER, xs, ys):
-            dx, dy, ha = OFF.get(m, (4, 3, "left"))
-            A.annotate(SHORT[m], xy=(x, y), xytext=(dx, dy), fontsize=6.4,
-                       textcoords="offset points", ha=ha, zorder=4)
+        # labels are placed by search, because the two panels crowd differently
+        texts = [A.annotate(SHORT[m], xy=(x, y), xytext=(4, 3), fontsize=6.4,
+                            textcoords="offset points", ha="left", zorder=4)
+                 for m, x, y in zip(ORDER, xs, ys)]
         A.set_xlabel("between-target AUROC")
         if k == 0:
             A.set_ylabel("within-target AUROC")
         A.annotate(name, xy=(0.03, 0.97), xycoords="axes fraction",
                    fontsize=7.6, va="top")
-        A.margins(0.14)
+        A.margins(0.16)
+        panels.append((A, texts, list(zip(xs, ys))))
         for sp in ("top", "right"):
             A.spines[sp].set_visible(False)
         A.tick_params(length=2.5, width=0.8)
     fig.tight_layout()
+    for A, texts, pts in panels:
+        place_labels(A, texts, pts)
+    for k, A in enumerate(ax):
+        A.annotate("ab"[k], xy=(0.0, 1.0), xycoords="axes fraction",
+                   xytext=(-26, 6), textcoords="offset points",
+                   fontsize=10, fontweight="bold", va="bottom", ha="left")
     p = out or os.path.join(HERE, "figS10.png")
     fig.savefig(p, dpi=400, bbox_inches="tight")
     plt.close(fig)
