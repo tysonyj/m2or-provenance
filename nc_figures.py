@@ -292,8 +292,8 @@ def fig1(res, out):
     # can see the prediction and the outcome in the same axes.
     ax[2].add_patch(Rectangle((48, 0.008), 26, 0.035 - 0.008, facecolor=GREEN,
                               alpha=0.18, edgecolor="none", zorder=1))
-    ax[2].annotate("fixed in advance", xy=(46, 0.0072), fontsize=6.3,
-                   color=GREEN, ha="right", va="top", zorder=5)
+    # the band's meaning is in the caption ("the interval fixed in advance of
+    # collecting the GPCR panel shaded"), so no in-plot label is needed
     for name, k, wob, lo, hi, c, off, ha in panels:
         ax[2].errorbar([k], [wob], yerr=[[wob - lo], [hi - wob]], fmt="o",
                        color=c, markersize=5, linewidth=1.0, capsize=2,
