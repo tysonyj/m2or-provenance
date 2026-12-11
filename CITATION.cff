@@ -30,22 +30,23 @@ keywords:
   - label reliability
   - reproducibility
 authors:
+  - family-names: Yoo
+    given-names: Jin
+    affiliation: "CBRN Defense Research Institute, Ministry of National Defense, Republic of Korea"
+    email: tysonyj@snu.ac.kr
   - family-names: Lee
     given-names: Doo-Hee
-    affiliation: "CBRN Defense Research Institute, Ministry of National Defense, Republic of Korea"
-  - family-names: Kang
-    given-names: Ku
     affiliation: "CBRN Defense Research Institute, Ministry of National Defense, Republic of Korea"
   - family-names: Shin
     given-names: Myungsik
     affiliation: "CBRN Defense Research Institute, Ministry of National Defense, Republic of Korea"
   - family-names: Kim
     given-names: Jeongyun
+    affiliation: "School of Chemical and Biological Engineering, Seoul National University, Republic of Korea"
+  - family-names: Kang
+    given-names: Ku
     affiliation: "CBRN Defense Research Institute, Ministry of National Defense, Republic of Korea"
-  - family-names: Yoo
-    given-names: Jin
-    affiliation: "CBRN Defense Research Institute, Ministry of National Defense, Republic of Korea"
-    email: tysonyj@snu.ac.kr
+    email: bisu9082@gmail.com
 references:
   - type: article
     title: >-
