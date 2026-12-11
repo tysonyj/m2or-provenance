@@ -408,6 +408,34 @@ is, gradient boosting against the MLP on EF@5%, is a screening measure that
 genuinely does not follow within-target discrimination. Outputs:
 `results/public_dti_bootstrap.csv`, `..._pairs.csv`, `..._exceptions.csv`.
 
+## Is the inversion a label-quality artefact?
+
+M2OR is the one panel where the top-rank inversion appears and the one with the
+least reliable labels, so noise rather than test-set composition could produce
+it. Two tests bound that question from either side; neither refits a model.
+
+`results/M2OR_label_reliability_restriction.csv` restricts the M2OR screens by
+the receptor certification grade in `results/M2OR_receptor_reliability.csv`.
+Dropping the five receptors the audit rules ineligible leaves the inversion
+intact; on the 33 it certifies the booster leads the pooled column instead.
+Those 33 are also the best measured (`results/M2OR_certified_vs_rest.csv`), so
+label quality and data density cannot be separated across that split.
+
+```
+python label_noise_injection.py --draws 200
+```
+
+asks it the other way round: take ChEMBL kinase T1, where the orderings agree,
+and corrupt its **test** labels at M2OR's measured asymmetry (false negative
+0.339, false positive 0.090). The predictions are the released ones, so each
+target's ranking and its top-k set never change and only the labels move — a
+rank inversion is a property of the evaluation, not of the fit. At the measured
+rate the inversion appears in none of 1000 draws; the prior's deficit narrows
+from -0.104 to -0.062 because noise destroys within-target signal the learners
+have and the prior has none to lose, but the ordering flips only at 2.5 times
+that rate, where 55 per cent of labels disagree and every model has fallen
+below chance. Output: `results/chembl_label_noise_sweep.csv`.
+
 ## A published deep model on the same splits
 
 `drugban/` trains DrugBAN itself on the splits it is distributed with, five
