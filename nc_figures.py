@@ -909,16 +909,25 @@ def fig7(res, out):
             top = max([np.nanmax(v) for v, _ in vals.values()]
                       + [CEIL[d] for d in dss if d in CEIL])
             A.set_ylim(0, top * 1.10)
-        # Five bars per group leave no room for a horizontal label, so the
-        # value is written up the bar instead of across it.
+        # Five bars per group leave no room for a legible in-bar label at
+        # journal size, so only the chemistry-free prior is written on the
+        # figure; every other value is in Supplementary Table S11.
         fmt = "%.2f" if col == "ef_5" else "%.3f"
         for arm, (v, off) in vals.items():
+            if arm != "TargetPrior":
+                continue
+            # in the enrichment panel the chance line and the attainable
+            # ceiling both sit beside the prior's bar, so the label goes
+            # inside it there and above it where there is clear space
+            inside = not is_auc
             for xi, val in enumerate(v):
                 if np.isnan(val):
                     continue
                 A.annotate(fmt % val, xy=(xi + off, val), ha="center",
-                           textcoords="offset points", fontsize=4.9,
-                           xytext=(0, -2.5), va="top", color="white",
+                           textcoords="offset points", fontsize=6.2,
+                           xytext=(0, -3.0) if inside else (0, 2.5),
+                           va="top" if inside else "bottom",
+                           color="white" if inside else "#1f4e79",
                            rotation=90, zorder=6)
         A.set_xticks(x)
         A.set_xticklabels([NAMES[d] for d in dss], fontsize=7.4)
