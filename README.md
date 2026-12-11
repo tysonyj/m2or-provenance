@@ -502,3 +502,21 @@ here and is visible in their source. See `NOTICE` for attribution and
 We redistribute the file rather than download it so that the exact bytes the
 paper analysed stay available: the checkpoint in step 1 above is only meaningful
 against a fixed input.
+
+### Label-noise attenuation check
+
+`results/chembl_noise_theory_check.csv` compares the observed pooled AUROC
+under class-conditional test-label corruption with the attenuation the
+corruption-immunity property predicts:
+
+    AUC_noisy - 1/2 = c (AUC_clean - 1/2),
+    c = pi (1 - pi) (1 - alpha - beta) / (q (1 - q)),
+    q = pi (1 - alpha) + (1 - pi) beta
+
+with alpha = 0.339s, beta = 0.090s at multiplier s, and clean prevalence
+pi = 0.5160 on the ChEMBL kinase T1 panel. The critical multiplier is
+s = 1/(0.339 + 0.090) = 2.331, where alpha + beta = 1 and every model collapses
+to chance; above it c is negative and the ordering reverses. Theory and
+simulation agree to below 1e-4 on the model-to-model difference at every
+multiplier below the critical point. Columns: `mult`, `ab` (alpha+beta), `c`,
+`prior_pred`, `prior_obs`, `best_pred`, `best_obs`, `gap_pred`, `gap_obs`.
