@@ -1,8 +1,8 @@
-dataset,model_a,model_b,measure,predicted,observed_inverted,frac_inverted,pred_sign_stable,delta,ci_lo,ci_hi,ci_excludes_zero
-biosnap,TargetPrior,MorganLinearSVM,ef_5,False,True,0.742,1.0,0.02342092742277313,-0.07388039029490827,0.16775592444172366,False
-biosnap,MorganNaiveBayes,MorganLogistic,hits_at_budget,False,True,0.855,0.746,0.09433962264150786,-0.049999999999998976,0.2549810246679325,False
-biosnap,MorganNaiveBayes,MorganLogistic,precision_at_5,False,True,0.941,0.746,0.015094339622641617,0.0,0.03288812785388135,False
-biosnap,MorganNaiveBayes,MorganLogistic,ef_5,False,True,0.874,0.746,0.04192109777015429,0.0,0.10614065180102905,False
-biosnap,MorganExtraTrees,MorganMLP,hits_at_budget,False,True,0.872,0.846,0.0603773584905678,-0.03773584905660421,0.19404021558872295,False
-biosnap,MorganExtraTrees,MorganMLP,ef_5,False,True,0.941,0.846,0.07661261170695122,0.0,0.17315672835115975,False
-biosnap,MorganHistGB,MorganMLP,ef_5,False,True,0.987,0.861,0.06977795789116548,0.013161791018071417,0.2491890266299361,True
+dataset,model_a,model_b,measure,predicted,observed_inverted,frac_inverted,pred_sign_stable,delta_five_seed,delta_one_fit,ci_lo,ci_hi,ci_excludes_zero
+biosnap,TargetPrior,MorganLinearSVM,ef_5,False,True,0.742,1.0,0.02342092742277313,0.03963876477390849,-0.07388039029490827,0.16775592444172366,False
+biosnap,MorganNaiveBayes,MorganLogistic,hits_at_budget,False,True,0.855,0.746,0.09433962264150786,0.09509340444849392,-0.049999999999998976,0.2549810246679325,False
+biosnap,MorganNaiveBayes,MorganLogistic,precision_at_5,False,True,0.941,0.746,0.015094339622641617,0.015238834043248274,0.0,0.03288812785388135,False
+biosnap,MorganNaiveBayes,MorganLogistic,ef_5,False,True,0.874,0.746,0.04192109777015429,0.04317939173047853,0.0,0.10614065180102905,False
+biosnap,MorganExtraTrees,MorganMLP,hits_at_budget,False,True,0.872,0.846,0.0603773584905678,0.07488467327314118,-0.03773584905660421,0.19404021558872295,False
+biosnap,MorganExtraTrees,MorganMLP,ef_5,False,True,0.941,0.846,0.07661261170695122,0.0765153610011294,0.0,0.17315672835115975,False
+biosnap,MorganHistGB,MorganMLP,ef_5,False,True,0.987,0.861,0.06977795789116548,0.11829854587127164,0.013161791018071417,0.2491890266299361,True

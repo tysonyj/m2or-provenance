@@ -10,7 +10,11 @@ import numpy as np
 import pandas as pd
 
 B = pd.read_csv("results/public_dti_bootstrap.csv")
-P = pd.read_csv("results/public_dti_nine.csv")          # point estimates
+P = pd.read_csv("results/public_dti_nine.csv")          # five-seed means
+# The bootstrap is conditional on ONE fitted instance of each model, so its
+# own point estimate is the replicate mean, not the five-seed mean. Both are
+# reported: the interval belongs to the first, the paper's tables to the second.
+PT1 = B.groupby(["dataset", "model"]).mean(numeric_only=True).reset_index()
 MEAS = ["hits_at_budget", "precision_at_5", "ef_5"]
 rows, exc = [], []
 
@@ -39,7 +43,8 @@ for ds, g in B.groupby("dataset"):
                              predicted=predicted, observed_inverted=obs,
                              frac_inverted=float(inv.mean()),
                              pred_sign_stable=pred_frac,
-                             delta=pt.loc[a, k] - pt.loc[b, k],
+                             delta_five_seed=pt.loc[a, k] - pt.loc[b, k],
+                             delta_one_fit=float(np.mean(d)),
                              ci_lo=lo, ci_hi=hi,
                              ci_excludes_zero=bool(lo > 0 or hi < 0)))
             if predicted and not obs:
@@ -87,9 +92,10 @@ for _, q in miss.iterrows():
           f"   (predicted {bool(q.predicted)}, observed {bool(q.observed)})")
     for _, r in sub.iterrows():
         tag = "INVERTS" if r.observed_inverted else "follows "
-        verdict = ("unresolved, interval spans 0" if not r.ci_excludes_zero
+        verdict = ("unresolved, interval includes 0" if not r.ci_excludes_zero
                    else "resolved away from 0")
-        print(f"    {r.measure:15s} {tag}  delta {r.delta:+.4f}  "
+        print(f"    {r.measure:15s} {tag}  one-fit {r.delta_one_fit:+.4f}  "
+              f"five-seed {r.delta_five_seed:+.4f}  "
               f"95% CI [{r.ci_lo:+.4f}, {r.ci_hi:+.4f}]  inverts in "
               f"{r.frac_inverted*100:5.1f}% of replicates  {verdict}")
         if r.observed_inverted:

@@ -364,6 +364,15 @@ the outcome. `public_dti_inversions.py` compares every cross-seed combination
 of the two models in a pair rather than pairing seeds in order.
 `public_dti_rule.py` writes `results/public_dti_nine.csv`,
 `results/public_dti_rule.csv` and `figures/figS10.png`, the paper's Figure 7.
+A pair counts as inverting when at least one of the three screening measures
+reverses its pooled ordering.
+
+The sign test is not implied by a small `w` alone. The exact condition is
+`dW*(w*dW + (1-w)*dB) < 0`, which holds when the two terms disagree in sign
+*and* `w < |dB|/(|dW|+|dB|)`. Over the 23 opposite-sign pairs here the smallest
+such critical weight is 0.0276, fifteen times the larger observed `w`, which is
+why the sign test and the exact condition agree on all 72 pairs. The per-pair
+values are in `results/public_dti_critical_weight.csv`.
 
 Two sources of variation are kept apart. The sweeps above vary the training
 draw on one fixed test set; `public_dti_bootstrap.py` varies the test set
@@ -377,7 +386,17 @@ python public_dti_bootstrap_analysis.py
 ```
 
 Fitted scores are cached beside the output, so re-running the replicate loop
-does not refit anything. `public_dti_bootstrap_analysis.py` reports how often
+does not refit anything. Three properties of this resampling are worth stating
+because they decide what the intervals mean. All test targets are resampled
+(1441 on BindingDB, 1822 on BioSNAP), not the 173 and 53 that pass the
+screening eligibility rule, so each replicate is a test set of the same
+construction as the original and the estimand matches the main text. A target
+drawn twice is entered as two screens with distinct identifiers, which is the
+usual cluster bootstrap convention and means comparisons between the two copies
+count as between-target. And one fit per model is used, so the intervals
+quantify target-sampling variability conditional on one fitted instance rather
+than uncertainty in the five-seed means the paper reports; both point estimates
+are printed side by side in `results/public_dti_bootstrap_exceptions.csv`. `public_dti_bootstrap_analysis.py` reports how often
 each inversion reproduces under target resampling and, for the four pairs the
 sign test misses, whether the screening difference is resolved away from zero.
 Six of the seven inverting cells inside those four pairs are not; the one that
