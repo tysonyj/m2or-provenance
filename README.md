@@ -365,7 +365,11 @@ of the two models in a pair rather than pairing seeds in order.
 `public_dti_rule.py` writes `results/public_dti_nine.csv`,
 `results/public_dti_rule.csv` and `figures/figS10.png`, the paper's Figure 7.
 A pair counts as inverting when at least one of the three screening measures
-reverses its pooled ordering.
+reverses its pooled ordering. The `has_new` column of
+`results/public_dti_rule.csv` marks pairs involving one of the four families
+added after the test was fixed: the test agrees on 20 of the 20 pairs among the
+original five predictors and on 48 of the 52 involving a new family, so the
+agreement is not an artefact of testing it on the models it was derived from.
 
 The sign test is not implied by a small `w` alone. The exact condition is
 `dW*(w*dW + (1-w)*dB) < 0`, which holds when the two terms disagree in sign
