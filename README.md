@@ -520,3 +520,17 @@ to chance; above it c is negative and the ordering reverses. Theory and
 simulation agree to below 1e-4 on the model-to-model difference at every
 multiplier below the critical point. Columns: `mult`, `ab` (alpha+beta), `c`,
 `prior_pred`, `prior_obs`, `best_pred`, `best_obs`, `gap_pred`, `gap_obs`.
+
+### Reference verification
+
+`results/refs_verified.csv` is the registry check behind the manuscript's
+bibliography: one row per entry, with the DOI, whether it resolves, and
+Crossref's own title, first author, year, journal, volume and pages beside the
+values the bibliography prints, plus the retraction and correction flags. Of 56
+entries, 51 carry a DOI and all 51 resolve at Crossref with a matching first
+author and year; none is retracted and none carries a correction or an
+expression of concern. The five without a DOI are a JMLR paper, the RDKit
+release, a NeurIPS 2019 paper, an arXiv preprint and a PMLR paper, none of
+which has one; each was checked against its proceedings or archive page. Four
+entries print a fuller page range than Crossref's record, which carries only
+the first page for those JSTOR deposits.
