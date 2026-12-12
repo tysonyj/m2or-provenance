@@ -259,59 +259,81 @@ def fig1(res, out):
     A.set_xlabel("pairs of an M2OR T1 test fold", labelpad=2)
     letter(A, "a")
 
-    # b: the identity, fold by fold
-    lhs = M.auc_pooled.values
-    wv = (M.pairs_within / (M.pairs_within + M.pairs_between)).values
-    rhs = wv * M.auc_within.values + (1 - wv) * M.auc_between.values
-    err = np.abs(lhs - rhs)
-    ax[1].scatter(lhs, rhs, s=9, color=DBLUE, alpha=0.55, linewidth=0,
-                  zorder=3)
-    ax[1].plot([0.2, 1.0], [0.2, 1.0], "--", color="k", linewidth=0.9, zorder=2)
-    ax[1].set_xlabel("pooled AUROC, as reported")
-    ax[1].set_ylabel("rebuilt from the two terms", labelpad=3)
-    ax[1].set_xlim(0.2, 1.0); ax[1].set_ylim(0.2, 1.0)
-    ax[1].annotate("$w\\,$AUROC$_{\\rm within}+(1-w)\\,$AUROC$_{\\rm between}$\n"
-                   "%d folds $\\times$ models\n"
-                   "max $|$difference$|$ = %.0e" % (len(M), err.max()),
-                   xy=(0.04, 0.97), xycoords="axes fraction", fontsize=6.3,
-                   va="top", linespacing=1.35)
-    print("F1b  %d rows, max identity error %.3g" % (len(M), err.max()))
+    # b: the weight on every panel in the paper, ours and those built by other
+    # groups. This is the figure's claim: a reader cannot tell from a published
+    # AUROC how little of it is the within-target term, and this says how little.
+    panels = [("ChEMBL kinase", 0.0941, GREY), ("GPCR-60", 0.0244, GREY),
+              ("M2OR", 0.0033, GREY), ("BindingDB", 0.0018, LBLUE),
+              ("BioSNAP", 0.0004, LBLUE), ("Human", 0.0004, LBLUE)]
+    yy = np.arange(len(panels))
+    ax[1].barh(yy, [p[1] for p in panels], 0.68,
+               color=[p[2] for p in panels], zorder=3)
+    for i, (nm, v, _) in enumerate(panels):
+        ax[1].annotate("%.2f%%" % (100 * v), xy=(v, i), xytext=(4, 0),
+                       textcoords="offset points", fontsize=6.6,
+                       va="center", ha="left")
+        print("F1b  %-14s w = %.4f" % (nm, v))
+    ax[1].set_yticks(yy)
+    ax[1].set_yticklabels([p[0] for p in panels], fontsize=6.8)
+    ax[1].set_xscale("log")
+    ax[1].set_xlim(2.4e-4, 0.55)
+    ax[1].set_xlabel("$w$, within-target pair share")
+    ax[1].invert_yaxis()
+    ax[1].legend(handles=[Patch(facecolor=GREY, label="built here"),
+                          Patch(facecolor=LBLUE, label="built by others")],
+                 loc="lower right", fontsize=6.2, frameon=False,
+                 handlelength=1.0, handleheight=0.8, borderpad=0.1,
+                 labelspacing=0.25)
     tidy(ax[1]); letter(ax[1], "b")
 
-    # c: w against 1/K on three panels
-    panels = [("M2OR", 672, 0.0033, 0.0019, 0.0057, GREY, (9, 5), "left"),
-              ("GPCR, 60", 60, 0.0244, 0.0228, 0.0260, GREEN, (11, 1), "left"),
-              ("ChEMBL kinase", 10, 0.0941, 0.080, 0.104, DBLUE, (10, 2),
-               "left")]
-    kk = np.logspace(0.5, 3.0, 50)
-    ax[2].plot(kk, 1.0 / kk, ":", color="k", linewidth=1.0, zorder=2)
-    ax[2].annotate("$1/K$", xy=(26, 1.0 / 26), xytext=(-3, -10),
-                   textcoords="offset points", fontsize=7, color="#444444",
-                   ha="right", va="top")
-    # The pre-registered interval is drawn as a band at K = 60 so that a reader
-    # can see the prediction and the outcome in the same axes.
-    ax[2].add_patch(Rectangle((48, 0.008), 26, 0.035 - 0.008, facecolor=GREEN,
-                              alpha=0.18, edgecolor="none", zorder=1))
-    # the band's meaning is in the caption ("the interval fixed in advance of
-    # collecting the GPCR panel shaded"), so no in-plot label is needed
-    for name, k, wob, lo, hi, c, off, ha in panels:
-        ax[2].errorbar([k], [wob], yerr=[[wob - lo], [hi - wob]], fmt="o",
-                       color=c, markersize=5, linewidth=1.0, capsize=2,
-                       zorder=4, markeredgecolor="white", markeredgewidth=0.5)
-        ax[2].annotate(name, xy=(k, wob), xytext=off,
-                       textcoords="offset points", fontsize=7, ha=ha,
-                       va="center", color=c, zorder=5)
-        print("F1c  %-14s K=%4d  1/K=%.4f  w=%.4f" % (name, k, 1.0 / k, wob))
-    ax[2].set_xscale("log"); ax[2].set_yscale("log")
-    ax[2].set_xlabel("targets in the panel, $K$")
-    ax[2].set_ylabel("$w$, within-target pair share")
-    ax[2].set_xlim(5, 4000); ax[2].set_ylim(1e-3, 0.6)
-    tidy(ax[2]); letter(ax[2], "c")
+    # c: what that costs on the primary task -- the pooled metric against what a
+    # per-target screen recovers, the one panel of this paper's own benchmark
+    S = pd.read_csv(os.path.join(res, "screening_M2OR_T1.csv"))
+    pooled = M[M.task == "T1"].groupby("model").auc_pooled.mean()
+    h = by_fold(S).hits_at_budget
+    print("F1c  M2OR T1 pooled against actives per ten assays")
+    scatter_models(ax[2], pooled, h, MODELS, PLACE_M2OR)
+    for m in MODELS:
+        print("     %-14s pooled %.3f  actives/10 assays %.2f"
+              % (m, pooled[m], h[m]))
+    ax[2].set_xlabel("pooled AUROC")
+    ax[2].set_ylabel("actives per ten assays")
+    tidy(ax[2]); fit_texts(ax[2]); letter(ax[2], "c")
 
     save(fig, out, "nc1.png")
 
 
 # ------------------------------------------------------------------- figure 2
+
+def figS_identity(res, out):
+    """The identity holds on every fold and model: a check, not a finding."""
+    W = pd.read_csv(os.path.join(res, "within_receptor.csv"))
+    M = W[W.task.isin(["T1", "T2", "T3"]) & W.model.notna()].copy()
+    n_all = len(M)
+    M = M[(M.pairs_within + M.pairs_between > 0)
+          & M.auc_within.notna() & M.auc_between.notna()].copy()
+    fig = plt.figure(figsize=(3.4, 3.0))
+    ax = fig.add_subplot(111)
+    lhs = M.auc_pooled.values
+    wv = (M.pairs_within / (M.pairs_within + M.pairs_between)).values
+    rhs = wv * M.auc_within.values + (1 - wv) * M.auc_between.values
+    err = np.abs(lhs - rhs)
+    ax.scatter(lhs, rhs, s=9, color=DBLUE, alpha=0.55, linewidth=0, zorder=3)
+    ax.plot([0.2, 1.0], [0.2, 1.0], "--", color="k", linewidth=0.9, zorder=2)
+    ax.set_xlabel("pooled AUROC, as reported")
+    ax.set_ylabel("rebuilt from the two terms", labelpad=3)
+    ax.set_xlim(0.2, 1.0); ax.set_ylim(0.2, 1.0)
+    ax.annotate("$w\\,$AUROC$_{\\rm within}+(1-w)\\,$AUROC$_{\\rm between}$\n"
+                "%d of %d folds $\\times$ models\n"
+                "max $|$difference$|$ = %.0e" % (len(M), n_all, err.max()),
+                xy=(0.04, 0.97), xycoords="axes fraction", fontsize=6.3,
+                va="top", linespacing=1.35)
+    print("\nFS-identity  %d rows, max identity error %.3g" % (len(M), err.max()))
+    tidy(ax)
+    fig.subplots_adjust(left=0.19, right=0.97, top=0.97, bottom=0.14)
+    save(fig, out, "figS_identity.png")
+
+
 def fig2(res, out):
     """The decomposition by task and model, and the receptor-specific part."""
     W = pd.read_csv(os.path.join(res, "within_receptor.csv"))
@@ -954,9 +976,10 @@ if __name__ == "__main__":
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     jobs = {"1": fig1, "2": fig2, "3": fig3, "4": fig4, "5": fig5,
-            "6": fig6, "7": fig7}
+            "6": fig6, "7": fig7, "i": figS_identity}
     for k, fn in jobs.items():
         if a.only and k not in a.only:
             continue
         fn(a.res, a.out)
-        print("\nwrote nc%s.png" % k)
+        print("\nwrote %s" % ("figS_identity.png" if k == "i"
+                              else "nc%s.png" % k))

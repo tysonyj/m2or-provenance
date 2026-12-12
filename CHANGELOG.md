@@ -1,0 +1,204 @@
+# Changelog
+
+This file records corrections made while preparing M2OR-Provenance and the
+manuscript it accompanies. The Supplementary Information describes the methods
+and results of the current version; the revision history lives here, so that a
+reader checking a reproduction against an earlier preprint, or wondering why a
+number differs from one they remember, can see what changed and what it changed.
+
+Two of these corrections altered a conclusion rather than a number. Those two
+are also stated as present facts in the Supplementary Information, in the
+section where the affected method is specified, because a reader of the methods
+needs to know them without coming here: the direction of the concentration
+control, and the handling of potency units.
+
+Every figure below is recomputed by `audit_main5.py`, which asserts the
+corrected arithmetic alongside the arithmetic it replaced, so that a correction
+cannot silently revert.
+
+## Corrections that changed a conclusion
+
+### Concentration control reported in the opposite direction
+
+An earlier version of the manuscript reported the held-out-source concentration
+control as improving calibration in 7 of 9 sources, from an expected
+calibration error of 0.110 to 0.098, without improving discrimination. No
+script producing those figures exists in this package or in our records, and
+the figure the sentence cited has no such panel. The control was reimplemented
+as `concentration_control.py` and reports what it returns: conditioning on
+screening concentration improves neither discrimination nor calibration on
+held-out sources, in both a linear and a quadratic form in log concentration.
+The conclusion the main text draws is unchanged in substance — conditioning on
+concentration is not a fix for held-out-source transfer — but the calibration
+half of the earlier claim was wrong and is withdrawn.
+
+### Potency unit handling
+
+An earlier version reported 294 records, 248 pairs, 29 replicated pairs, a
+median difference of 0.38 log units and 7.9 per cent exceeding one log unit,
+and concluded that potencies "agree reasonably well". That analysis silently
+kept only the records whose unit is `uM`, discarding the 663 `Log(M)` records
+and five source publications with them — 69 per cent of the available
+potencies. The conclusion did not survive the correction and has been
+withdrawn. The unit handling is in the released `paper_figures.py`.
+
+## Corrections to reported values
+
+### The enrichment ceiling
+
+Two places derived the upper bound on enrichment as the reciprocal of a
+benchmark-wide positive rate: 2.00 for BioSNAP and 1.22 for the GPCR panel.
+Both are the wrong object. The reported figure is the mean of per-screen
+enrichments, and each screen is bounded by its own prevalence,
+`EF_max,r <= 1/p_r`; the eligible screens are also not a random sample of the
+records, since a screen must carry at least ten records and both classes.
+Recomputing the mean of the per-screen bounds gives **1.17 for BioSNAP, 5.05
+for BindingDB and 1.24 for the GPCR panel**, against 2.00 and 1.22 under the
+withdrawn derivation (BindingDB was never quoted that way).
+
+### Single-fit versus five-seed comparators
+
+An earlier version reported the two tree ensembles from a single fit while
+reporting DrugBAN over five seeds. On enrichment at 5 per cent that mattered:
+the booster's single draw on BindingDB was 2.913 against a five-seed mean of
+2.491 ± 0.277, so the figure quoted in the abstract and Results sat 1.5
+standard deviations above the model's own mean. Two statements were wrong
+because of it and are withdrawn.
+
+- The compression on BindingDB from the prior to the booster is **2.5-fold in
+  enrichment and 0.305 in the within-target term**, not 2.9-fold and 0.312.
+- BioSNAP enrichment was reported as the one column DrugBAN does not lead,
+  1.137 ± 0.025 against the booster's 1.144. That 1.144 was a single fit set
+  beside a five-seed mean; the booster's five-seed mean is 1.095 ± 0.030, so
+  **DrugBAN leads that column as well** and the exception is withdrawn.
+
+Every stochastic model in the released results is now five seeds, reported as
+mean ± s.d.
+
+### Fold count on the primary task
+
+An earlier version reported 21 folds for one table and attributed the missing
+four to the eligibility criterion. All 25 qualify; the four were simply not
+computed in that run. The released figures come from a complete run of the
+harness.
+
+### Design matrix description
+
+An earlier version described the primary design matrix as 2048 fingerprint bits
+and a one-hot over the 200 most frequent receptors with an "other" level,
+37,462 by 2249. Those three numbers described a configuration the released code
+does not implement and under which no reported number was produced:
+`run_benchmark.py` sets `FP_BITS = 1024` and one-hots every receptor identifier
+it finds.
+
+### Discordance interval
+
+An earlier version reported a clustered interval of 18.9–26.9 per cent for the
+cross-source discordance rate, and 0.075–0.312 for kappa, from 400 replicates.
+That computation was not part of the released package and could not be audited.
+The figures now reported — **18.3–27.0 per cent and 0.051–0.328** — come from
+the clustered bootstrap in `verify.py`, which resamples the 288 receptors
+carrying at least one cross-source comparison and is deterministic given its
+seed.
+
+### Temporal trend in agreement
+
+An early version extracted publication years from the free-text reference field
+by regular expression. That resolved only 18 of the contributing sources, and
+on the resulting biased subsample produced an odds ratio of 0.06 per decade —
+an implausibly large improvement in reproducibility over time. Resolving all 30
+sources through the Crossref API removed the effect entirely: the odds ratio
+per decade is **1.23 (95 per cent CI 0.76–1.98, p = 0.40)** under the primary
+dating, and no dating of a comparison reaches significance. The resolved years
+are released as `M2OR_source_years.csv` and `agreement_trend.py` refits the
+model.
+
+### Molecule and structure counts
+
+An earlier version quoted the structure count, 127,867, as the molecule count
+for the GPCR panel. The two differ by two structures, which changes nothing in
+the analysis, but they are distinct quantities.
+
+### Stitched percentages
+
+Three percentages describing the concentration subset have different
+denominators and were presented in an earlier version as though they were a
+sequence of survival rates through one filter.
+
+### Statistical statements
+
+- An earlier version compared the receptor prior against the per-fold maximum
+  over the three learners. Taking a maximum inflates the comparator, so that
+  comparison is biased against the prior and was removed; all comparisons are
+  between pre-specified model pairs on identical folds.
+- An earlier version declared only one of the two analysis units for paired
+  comparisons. Which test is used follows the unit, and both are now stated.
+- An earlier version stated that the choice between a t test and an exact
+  Wilcoxon test changes the verdict on exactly one comparison. That was true
+  when written and false once the nested-selection comparisons were added, and
+  is withdrawn: the exact Wilcoxon floor of 2/2^5 = 0.0625 on five units means
+  **every** repeat-level comparison that clears a conventional threshold does
+  so under the t test.
+- An earlier version described the molecule-collapse score as a maximum and the
+  label as a consensus. The code has always taken the mean and the majority.
+- The Jaccard-type positive agreement (0.221) and the directed positive recall
+  (0.362) were conflated in an earlier version. They are distinct quantities
+  and are now reported separately.
+- The Methods of an earlier version described a filtering step on the
+  distributed DrugBAN splits. The code carries it as a safeguard; it never
+  fired on those files, and nothing was dropped.
+- An earlier version justified stopping at three seeds on the grounds that the
+  between-seed spread was smaller than the third decimal place. It is not:
+  0.0021 on BindingDB's pooled AUROC and 0.0030 on BioSNAP's. All five
+  prespecified seeds were completed.
+
+## Arguments withdrawn
+
+### Attainable-ceiling bound
+
+An earlier version derived, from the measured discordance and the latent-class
+error rates, the AUC that a model ranking pairs perfectly with respect to the
+true labels would obtain when scored against noisy labels, and proposed it as
+an upper bound on reported performance. That derivation is wrong as a bound:
+the quantity being predicted is the observed label, whose Bayes-optimal
+predictor is not the true-label ranker, so a model that learns the labelling
+process can legitimately exceed it — and several held-out-source folds do. The
+argument has been removed. The class-conditional asymmetry estimated by the
+same latent-class model (false-negative rate 0.339 against false-positive rate
+0.090), which parameterises the noise injection, does not depend on it and is
+retained.
+
+### Cross-target generalisation of the transfer failure
+
+An earlier version framed the held-out-source transfer failure as a general
+property of curated activity databases, on the strength of comparable
+cross-source kappa values in PubChem BioAssay. Running the evaluation itself on
+seven PubChem targets did not support that: source-held-out AUC is within 0.13
+of the random-split value and exceeds it for AR, NR1I2 and, marginally, others,
+while scaffold splitting is consistently the harder scheme there — the opposite
+of the M2OR pattern. PubChem's source field identifies the depositor rather
+than the performing laboratory, so several of its "sources" are platforms
+within one programme. The general claim was withdrawn and the transfer result
+is confined to M2OR. ChEMBL, which carries a document identifier on every
+record, was afterwards used to rebuild all three tasks under a frozen
+specification.
+
+### Why the ChEMBL and M2OR results diverge
+
+An earlier version attributed the difference to the weight `w` alone — a factor
+of 28 on T1. That attribution was too narrow. Refitting the three learners on
+the ChEMBL T1 folds shows that they also lead the *between*-target term there
+(0.906, 0.896 and 0.862 against the prior's 0.826), which they do not on M2OR,
+where the prior leads it at 0.752 against 0.743, 0.739 and 0.664. Both the
+weight and the between-target term differ. The weight remains the part that is
+predictable before any model is fitted; the between-target comparison is not.
+
+### Harder splits as "the remedy"
+
+An earlier version ran two consequences of target-disjoint splitting together
+and called the harder splits the remedy. They are separate: a target-disjoint
+split removes one particular way of scoring well without chemistry, but it does
+not make a pooled AUROC a measure of within-target utility; and a
+target-disjoint split is not always the right evaluation, since a reader
+screening against a target with known ligands has the target seen and the
+chemistry unseen.
