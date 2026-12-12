@@ -990,39 +990,37 @@ def fig8(res, out):
                           top=0.90, bottom=0.26)
     ax = [fig.add_subplot(gs[0, i]) for i in range(3)]
 
-    # a: MovieLens -- the two terms for each of three recommenders
-    order = ["user prior", "item popularity", "gradient boosting"]
+    order = ["user prior", "item popularity", "matrix factorisation"]
+    SHORTN = {"user prior": "user\nprior", "item popularity": "item\npopularity",
+              "matrix factorisation": "matrix\nfactorisation"}
     cols = [PRIOR, MID, FIT]
     m = ML.groupby("model")[["pooled", "within"]].mean()
     x = np.arange(len(order))
     for i, (key, hatch, lab) in enumerate([("pooled", None, "pooled"),
                                            ("within", "///", "within a user")]):
-        v = [m.loc[k, key] for k in order]
-        ax[0].bar(x + (i - 0.5) * 0.36, v, 0.33,
-                  color=[cols[j] for j in range(len(order))],
-                  alpha=1.0 if i == 0 else 0.42, hatch=hatch, zorder=3,
-                  edgecolor="white", linewidth=0.5, label=lab)
+        ax[0].bar(x + (i - 0.5) * 0.36, [m.loc[k, key] for k in order], 0.33,
+                  color=cols, alpha=1.0 if i == 0 else 0.42, hatch=hatch,
+                  zorder=3, edgecolor="white", linewidth=0.5, label=lab)
     ax[0].axhline(0.5, color="k", ls=":", linewidth=0.9, zorder=2)
     ax[0].annotate("chance", xy=(-0.42, 0.503), fontsize=6.3, va="bottom",
                    ha="left", color="#555555")
     ax[0].set_xticks(x)
-    ax[0].set_xticklabels(["user\nprior", "item\npopularity",
-                           "gradient\nboosting"], fontsize=6.6)
+    ax[0].set_xticklabels([SHORTN[k] for k in order], fontsize=6.6)
     ax[0].set_ylim(0.45, 0.82)
     ax[0].set_ylabel("AUROC")
     ax[0].legend(loc="upper left", fontsize=6.2, frameon=False,
                  handlelength=1.1, handleheight=0.8, borderpad=0.1,
                  labelspacing=0.25)
-    ax[0].annotate("MovieLens 100K, 943 users, $w$ = %.4f"
-                   % ML.w.mean(), xy=(0.5, 1.03), xycoords="axes fraction",
-                   ha="center", va="bottom", fontsize=6.8)
+    ax[0].annotate("MovieLens 100K, 943 users, $w$ = %.4f" % ML.w.mean(),
+                   xy=(0.5, 1.03), xycoords="axes fraction", ha="center",
+                   va="bottom", fontsize=6.8)
     print("\nF8a  MovieLens")
     for k in order:
-        print("     %-18s pooled %.4f  within %.4f"
+        print("     %-22s pooled %.4f  within %.4f"
               % (k, m.loc[k, "pooled"], m.loc[k, "within"]))
     tidy(ax[0]); letter(ax[0], "a")
 
-    # b: what the user is actually sent -- the per-user top five
+    # b: the retrospective per-user top five, which follows the within-user term
     h = K.groupby("model").hits_at_5.mean()
     sd = K.groupby("model").hits_at_5.std(ddof=1)
     ax[1].bar(x, [h[k] for k in order], 0.52, color=cols, zorder=3)
@@ -1033,11 +1031,10 @@ def fig8(res, out):
         ax[1].annotate("%.2f" % h[k], xy=(i, h[k]), xytext=(0, 5),
                        textcoords="offset points", ha="center", fontsize=6.6)
     ax[1].set_xticks(x)
-    ax[1].set_xticklabels(["user\nprior", "item\npopularity",
-                           "gradient\nboosting"], fontsize=6.6)
+    ax[1].set_xticklabels([SHORTN[k] for k in order], fontsize=6.6)
     ax[1].set_ylim(0, 6.2)
     ax[1].set_ylabel("items liked, of the top five")
-    ax[1].annotate("no difference, though the pooled\nAUROC separates them by 0.056",
+    ax[1].annotate("pooled AUROC prefers the\nfactorisation; this does not",
                    xy=(1.5, 4.72), ha="center", va="bottom", fontsize=6.3,
                    color="#333333", linespacing=1.4)
     ax[1].plot([1, 2], [4.55, 4.55], color="#333333", lw=0.8, zorder=4)
@@ -1070,7 +1067,7 @@ def fig8(res, out):
                    va="bottom", fontsize=6.8)
     print("F8c  heart disease")
     for k in ho:
-        print("     %-18s pooled %.4f  within %.4f"
+        print("     %-22s pooled %.4f  within %.4f"
               % (k, hm.loc[k, "pooled"], hm.loc[k, "within"]))
     tidy(ax[2]); letter(ax[2], "c")
 

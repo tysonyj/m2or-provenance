@@ -53,7 +53,8 @@ public_dti_rule.py         the sign test on nine predictors, and Figure 7
 public_dti_bootstrap.py    cluster bootstrap over test targets, scores held fixed
 public_dti_bootstrap_analysis.py  what that bootstrap resolves and what it does not
 paper_figures.py      regenerates the supplement's benchmark figures (S5-S9)
-nc_figures.py         regenerates the seven main-text figures, from released tables
+nc_figures.py         regenerates the eight main-text figures, from released tables
+nonmolecular.py       the same measurement on two public benchmarks from other fields
 agreement_trend.py    has cross-source agreement improved over two decades?
 M2OR_20230428.csv     the M2OR release analysed (42 MB, redistributed unmodified)
 ikey_smiles.csv       InChIKey -> SMILES, resolved from PubChem
@@ -541,21 +542,47 @@ the first page for those JSTOR deposits.
 benchmarks that this repository does not redistribute (both are downloaded on
 first run):
 
-- **MovieLens 100K** — a group is a user, and the deployed task is ranking that
-  user's own candidate films. 943 users give `w = 0.0018`, within a factor of
-  two of BindingDB's. A user prior that uses no item information reaches a
-  pooled AUROC of 0.680 while scoring exactly 0.500 within a user. The pooled
-  metric separates gradient boosting from item popularity by +0.056 (interval
-  +0.052 to +0.060, ahead in all five splits) while their within-user AUROCs
-  differ by −0.0006 the other way and the lists users receive are the same,
-  3.85 liked items in the top five for each.
+- **MovieLens 100K** — a group is a user, and the task scored is the
+  retrospective ranking of that user's own held-out films, not a
+  recommendation drawn from the catalogue. 943 users give `w = 0.0018`, within
+  a factor of two of BindingDB's. A user prior that uses no item information
+  reaches a pooled AUROC of 0.680 while scoring exactly 0.500 within a user,
+  and returns 2.88 liked items in a top five against item popularity's 3.85.
+  A rank-20 truncated-SVD matrix factorisation then leads item popularity on
+  the pooled metric by +0.024 (interval +0.016 to +0.032, ahead in all five
+  splits) and trails it on the within-user term by −0.049 (−0.052 to −0.045,
+  behind in all five): the two terms order the same pair of models oppositely.
+  Over ranks 5 to 100 the within-user term places the factorisation behind
+  popularity at every rank in every split, while the mean pooled gap is
+  positive at four of the five ranks
+  (`results/nonmolecular_movielens_rank_sweep.csv`).
+
+  No target encoding is used anywhere in this analysis. The prior and
+  popularity apply a training-row rate to the *test* rows, and the
+  factorisation decomposes the training labels only, so no row's own label can
+  enter its own score. An earlier draft used a gradient booster whose features
+  were per-user and per-item label means computed over training rows including
+  each row's own label; that self-inclusion inflated its fitted performance and
+  its result has been withdrawn. `CHANGELOG.md` records the change.
 - **UCI heart disease** — a group is one of four collecting sites, whose
   prevalence runs from 0.36 to 0.94. Four groups give `w = 0.237` and the two
-  orderings agree; the site prior still reaches 0.736 pooled while being
-  exactly chance within a site.
+  orderings agree, gradient boosting leading both terms; the site prior still
+  reaches 0.736 pooled while being exactly chance within a site.
 
 The decomposition is the same function used for the molecular panels, and it
 asserts on every call that a group-constant score gives a within-group AUROC of
 exactly 0.500 and that the identity closes to floating-point precision. Outputs
 are `results/nonmolecular_decomposition.csv`,
-`results/nonmolecular_movielens_topk.csv` and `results/nonmolecular_paired.csv`.
+`results/nonmolecular_movielens_topk.csv`,
+`results/nonmolecular_movielens_rank_sweep.csv`,
+`results/nonmolecular_movielens_sweep_raw.csv` and
+`results/nonmolecular_paired.csv`.
+
+Neither data set is redistributed here. MovieLens 100K is distributed by
+GroupLens Research at the University of Minnesota; its terms permit research
+use, require that publications acknowledge the data set (Harper & Konstan 2015,
+`10.1145/2827872`) and do not permit redistribution without separate
+permission, so only the derived tables above appear in this repository. The
+Heart Disease data set is UCI Machine Learning Repository entry 45
+(`10.24432/C52P4X`), contributed by Janosi, Steinbrunn, Pfisterer and Detrano,
+under the Creative Commons Attribution 4.0 International licence.

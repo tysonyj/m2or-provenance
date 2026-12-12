@@ -202,3 +202,29 @@ not make a pooled AUROC a measure of within-target utility; and a
 target-disjoint split is not always the right evaluation, since a reader
 screening against a target with known ligands has the target seen and the
 chemistry unseen.
+
+### A target-encoded feature in the MovieLens analysis, and the result withdrawn
+
+The first version of `nonmolecular.py` compared item popularity with a gradient
+booster whose features included per-user and per-item label means computed with
+`train.groupby(...).y.mean()` over the training rows. Each training row's own
+label therefore contributed to its own feature value. That self-inclusion
+inflated the booster's fitted performance: recomputed with leave-one-out
+encoding its pooled AUROC falls from 0.766 to 0.685, its within-user term from
+0.732 to 0.659 and its top five from 3.849 to 3.557.
+
+The result that version reported — that the pooled metric separates two models
+whose users receive the same lists — was therefore an artefact of the encoding
+and has been withdrawn. It is not repaired, restated more weakly, or kept with
+a caveat.
+
+The comparison now uses a rank-20 truncated-SVD matrix factorisation, which
+involves no target encoding at all: it decomposes the training labels, with
+cells carrying no training rating filled by that user's training rate, so no
+test label and no row's own label can enter its own score. The three models
+now give pooled 0.680 / 0.710 / 0.734 and within-user 0.500 / 0.732 / 0.683,
+and the finding is a genuine opposite ordering rather than a separation —
+the factorisation leads on the pooled metric by +0.024 and trails on the
+within-user term by −0.049. A rank sweep from 5 to 100 is reported with it,
+because the rank is a free parameter and the gap between the two terms widens
+with it.

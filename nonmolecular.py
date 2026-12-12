@@ -4,8 +4,9 @@ The identity AUC_pooled = w AUC_within + (1-w) AUC_between is about groups, not
 molecules. This script asks the paper's question wherever a pooled evaluation
 runs over groups and the deployed task is within one of them:
 
-  MovieLens 100K   a group is a user; the deployed task is ranking that user's
-                   own candidate films. 943 users, so w is small.
+  MovieLens 100K   a group is a user; the task evaluated is the retrospective
+                   ranking of that user's held-out rated films. 943 users, so
+                   w is small.
   UCI heart disease a group is one of four collecting sites, whose prevalence
                    runs from 0.36 to 0.94. Four groups, so w is large.
 
@@ -28,6 +29,9 @@ import numpy as np
 import pandas as pd
 from scipy import stats
 from sklearn.ensemble import HistGradientBoostingClassifier
+
+MF_RANKS = (5, 10, 20, 50, 100)
+MF_PRIMARY = 20
 
 ML_URL = "https://files.grouplens.org/datasets/movielens/ml-100k.zip"
 HEART_URL = "https://archive.ics.uci.edu/static/public/45/heart+disease.zip"
@@ -97,57 +101,88 @@ def self_check():
           f"{res:.1e}")
 
 
+def mf_scores(tr, ts, n_users, n_items, rank):
+    """Truncated SVD of the observed training labels: the standard
+    matrix-factorisation baseline. It is fitted on the training ratings alone
+    and uses no target encoding, so no row's own label enters its own feature.
+    Cells with no training rating, which includes every test cell, are filled
+    with that user's training rate before the factorisation; no test label is
+    used anywhere."""
+    gmean = tr.y.mean()
+    umean = tr.groupby("user").y.mean().reindex(range(n_users))
+    M = np.full((n_users, n_items), np.nan)
+    M[tr.user.to_numpy(), tr.item.to_numpy()] = tr.y.to_numpy()
+    fill = umean.fillna(gmean).to_numpy()
+    M = np.where(np.isnan(M), fill[:, None], M)
+    mu = M.mean()
+    U, S, Vt = np.linalg.svd(M - mu, full_matrices=False)
+    k = min(rank, len(S))
+    return (mu + (U[:, :k] * S[:k]) @ Vt[:k])[ts.user.to_numpy(),
+                                              ts.item.to_numpy()]
+
+
+def top_five(y, s, groups, eligible, seed):
+    """Liked items among the five highest-ranked of a user's held-out items,
+    averaged over tie-break draws. The user prior is constant within a user, so
+    its top-k set is decided entirely by the tie-break: averaging over draws
+    removes the draw rather than reporting one of them."""
+    r = np.random.default_rng(seed)
+    hits, prec = [], []
+    for u in eligible:
+        m = groups == u
+        yv, sv = y[m], s[m]
+        for _ in range(TIEBREAK_DRAWS):
+            o = np.lexsort((r.random(yv.size), -sv))
+            hits.append(yv[o[:5]].sum())
+            k = max(1, int(round(0.10 * yv.size)))
+            prec.append(yv[o[:k]].mean())
+    return float(np.mean(hits)), float(np.mean(prec))
+
+
 def movielens(cache):
     z = zipfile.ZipFile(fetch(ML_URL, cache))
     R = pd.read_csv(io.BytesIO(z.read("ml-100k/u.data")), sep="\t",
                     names=["user", "item", "rating", "ts"])
     assert len(R) == 100000 and R.user.nunique() == 943, "not the ml-100k release"
     R["y"] = (R.rating >= 4).astype(int)
+    n_users, n_items = R.user.max() + 1, R.item.max() + 1
     print(f"\nMovieLens 100K: {len(R)} ratings, {R.user.nunique()} users, "
           f"{R.item.nunique()} items, positive rate {R.y.mean():.3f}")
 
-    dec, topk = [], []
+    dec, topk, sweep = [], [], []
     for seed in SEEDS:
         rs = np.random.default_rng(seed)
         te = rs.random(len(R)) < 0.2
         tr, ts = R[~te], R[te]
         umean, imean, gmean = (tr.groupby("user").y.mean(),
                                tr.groupby("item").y.mean(), tr.y.mean())
+        # Both baselines apply a training rate to test rows, so no row's own
+        # label can enter its own score.
         prior = ts.user.map(umean).fillna(gmean).to_numpy()
         pop = ts.item.map(imean).fillna(gmean).to_numpy()
-        Xtr = np.column_stack([tr.user.map(umean).fillna(gmean),
-                               tr.item.map(imean).fillna(gmean)])
-        gb = HistGradientBoostingClassifier(max_iter=200, random_state=seed)
-        gb.fit(Xtr, tr.y.to_numpy())
-        fit = gb.predict_proba(np.column_stack([prior, pop]))[:, 1]
-        scores = [("user prior", prior), ("item popularity", pop),
-                  ("gradient boosting", fit)]
-        for name, sc in scores:
-            d = decompose(ts.y.to_numpy(), sc, ts.user.to_numpy())
-            d.update(dataset="movielens", model=name, seed=seed)
-            dec.append(d)
-        # what a user is actually sent. The user prior is constant within a
-        # user, so its top-k set is decided entirely by the tie-break: average
-        # over draws rather than report one of them.
         yy, uu = ts.y.to_numpy(), ts.user.to_numpy()
         frame = pd.DataFrame({"u": uu, "y": yy})
         elig = [u for u, g in frame.groupby("u")
                 if len(g) >= 10 and 0 < g.y.sum() < len(g)]
-        for name, sc in scores:
-            hits, prec = [], []
-            r2 = np.random.default_rng(1000 + seed)
-            for u in elig:
-                m = uu == u
-                yv, sv = yy[m], sc[m]
-                for _ in range(TIEBREAK_DRAWS):
-                    o = np.lexsort((r2.random(yv.size), -sv))
-                    hits.append(yv[o[:5]].sum())
-                    k = max(1, int(round(0.10 * yv.size)))
-                    prec.append(yv[o[:k]].mean())
+
+        for rank in MF_RANKS:
+            mf = mf_scores(tr, ts, n_users, n_items, rank)
+            d = decompose(yy, mf, uu)
+            h, p = top_five(yy, mf, uu, elig, 1000 + seed)
+            sweep.append(dict(seed=seed, rank=rank, hits_at_5=h,
+                              prec_at_10pct=p, users=len(elig), **d))
+            if rank == MF_PRIMARY:
+                mf_primary = mf
+
+        for name, sc in [("user prior", prior), ("item popularity", pop),
+                         ("matrix factorisation", mf_primary)]:
+            d = decompose(yy, sc, uu)
+            d.update(dataset="movielens", model=name, seed=seed)
+            dec.append(d)
+            h, p = top_five(yy, sc, uu, elig, 1000 + seed)
             topk.append(dict(seed=seed, model=name, users=len(elig),
-                             hits_at_5=np.mean(hits),
-                             prec_at_10pct=np.mean(prec)))
-    return pd.DataFrame(dec), pd.DataFrame(topk)
+                             hits_at_5=h, prec_at_10pct=p))
+    return pd.DataFrame(dec), pd.DataFrame(topk), pd.DataFrame(sweep)
 
 
 def heart(cache):
@@ -204,7 +239,7 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     self_check()
 
-    ML, TOPK = movielens(a.cache)
+    ML, TOPK, SWEEP = movielens(a.cache)
     HT = heart(a.cache)
     for name, frame in (("MovieLens", ML), ("heart disease", HT)):
         print(f"\n{name}, means over {len(SEEDS)} splits")
@@ -214,14 +249,14 @@ def main():
     print(TOPK.groupby("model")[["hits_at_5", "prec_at_10pct"]].mean()
           .round(4).to_string())
 
-    rows = [paired(ML, "gradient boosting", "item popularity", c,
-                   "boosting - popularity", "movielens")
-            for c in ("pooled", "within")]
-    t = TOPK.pivot_table(index="seed", columns="model", values="hits_at_5") \
-            .reset_index().melt(id_vars="seed", var_name="model",
-                                value_name="hits_at_5")
-    rows.append(paired(t, "gradient boosting", "item popularity", "hits_at_5",
-                       "boosting - popularity", "movielens"))
+    rows = []
+    for a_, b_, lab in [("matrix factorisation", "item popularity",
+                         "factorisation - popularity"),
+                        ("item popularity", "user prior",
+                         "popularity - user prior")]:
+        rows += [paired(ML, a_, b_, c, lab, "movielens")
+                 for c in ("pooled", "within")]
+        rows.append(paired(TOPK, a_, b_, "hits_at_5", lab, "movielens"))
     rows += [paired(HT, "gradient boosting", "site prior", c,
                     "boosting - site prior", "heart")
              for c in ("pooled", "within")]
@@ -234,7 +269,33 @@ def main():
     TOPK.to_csv(os.path.join(a.out, "nonmolecular_movielens_topk.csv"),
                 index=False)
     P.to_csv(os.path.join(a.out, "nonmolecular_paired.csv"), index=False)
-    print(f"\nwrote three files to {a.out}/")
+
+    # The factorisation rank is a free choice, so the comparison is reported
+    # over a sweep rather than at one value.
+    print("\nmatrix factorisation against item popularity, by rank")
+    base = ML[ML.model == "item popularity"].set_index("seed")
+    srows = []
+    for rank, g in SWEEP.groupby("rank"):
+        gg = g.set_index("seed")
+        rec = dict(rank=int(rank), mf_pooled=gg.pooled.mean(),
+                   mf_within=gg.within.mean(), mf_hits=gg.hits_at_5.mean())
+        for col, bcol in (("pooled", "pooled"), ("within", "within")):
+            d = (gg[col] - base[bcol]).values
+            rec[f"d_{col}"] = d.mean()
+            rec[f"{col}_ahead"] = int((d > 0).sum())
+        bh = TOPK[TOPK.model == "item popularity"].set_index("seed").hits_at_5
+        d = (gg.hits_at_5 - bh).values
+        ci = stats.t.interval(0.95, len(d) - 1, d.mean(), stats.sem(d))
+        rec.update(d_hits=d.mean(), hits_lo=ci[0], hits_hi=ci[1],
+                   hits_ahead=int((d > 0).sum()))
+        srows.append(rec)
+    SW = pd.DataFrame(srows)
+    print(SW.round(4).to_string(index=False))
+    SW.to_csv(os.path.join(a.out, "nonmolecular_movielens_rank_sweep.csv"),
+              index=False)
+    SWEEP.to_csv(os.path.join(a.out, "nonmolecular_movielens_sweep_raw.csv"),
+                 index=False)
+    print(f"\nwrote five files to {a.out}/")
 
 
 if __name__ == "__main__":
