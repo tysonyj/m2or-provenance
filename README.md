@@ -46,8 +46,15 @@ ablation_receptor_specificity.py  refits the booster without the receptor indica
 pretrained_arm.py     the same analysis on a pretrained language model's embedding
 concentration_control.py  does conditioning on the screening concentration help?
 public_dti_decomp.py  the same measurement on three published DTI benchmarks
+public_dti_seed_sweep.py   refits every stochastic reference model at seeds 0-4
+public_dti_families.py     four further model families, fixed settings, untuned
+public_dti_inversions.py   which model pairs invert, over all seed combinations
+public_dti_rule.py         the sign test on nine predictors, and Figure 7
+public_dti_bootstrap.py    cluster bootstrap over test targets, scores held fixed
+public_dti_bootstrap_analysis.py  what that bootstrap resolves and what it does not
 paper_figures.py      regenerates the supplement's benchmark figures (S5-S9)
-nc_figures.py         regenerates the six main-text figures, from released tables
+nc_figures.py         regenerates the eight main-text figures, from released tables
+nonmolecular.py       the same measurement on two public benchmarks from other fields
 agreement_trend.py    has cross-source agreement improved over two decades?
 M2OR_20230428.csv     the M2OR release analysed (42 MB, redistributed unmodified)
 ikey_smiles.csv       InChIKey -> SMILES, resolved from PubChem
@@ -336,6 +343,100 @@ chemistry-aware model; it is a measurement of those benchmarks, not a
 reimplementation of any published method. Every pooled value is asserted against
 `roc_auc_score` before it is printed. Output: `results/public_dti_decomposition.csv`.
 
+## Nine predictors, and which pairs a pooled AUROC orders backwards
+
+Differencing the identity over two models shows that a pooled AUROC and a
+within-target one order a pair oppositely exactly when
+`dWithin * (w*dWithin + (1-w)*dBetween) < 0`, which at `w < 0.002` is the sign
+test `sign(dBetween) != sign(dWithin)`. That much is algebra. What is not is
+whether the ordering reaches a *screen*, so the test is fixed as a prediction
+about screening inversions and then run on nine predictors:
+
+```
+python public_dti_seed_sweep.py --root /path/to/DrugBAN/datasets   # seeds 0-4
+python public_dti_families.py   --root /path/to/DrugBAN/datasets   # 4 families
+python public_dti_inversions.py --root /path/to/DrugBAN/datasets   # pair matrix
+python public_dti_rule.py       --root /path/to/DrugBAN/datasets   # test + Fig 7
+```
+
+`public_dti_families.py` adds naive Bayes, a linear SVM, extra trees and a
+multilayer perceptron at fixed settings, untuned, so no family is selected on
+the outcome. `public_dti_inversions.py` compares every cross-seed combination
+of the two models in a pair rather than pairing seeds in order.
+`public_dti_rule.py` writes `results/public_dti_nine.csv`,
+`results/public_dti_rule.csv` and `figures/figS10.png`, the paper's Figure 7.
+A pair counts as inverting when at least one of the three screening measures
+reverses its pooled ordering. The `has_new` column of
+`results/public_dti_rule.csv` marks pairs involving one of the four families
+added after the test was fixed: the test agrees on 20 of the 20 pairs among the
+original five predictors and on 48 of the 52 involving a new family, so the
+agreement is not an artefact of testing it on the models it was derived from.
+
+The sign test is not implied by a small `w` alone. The exact condition is
+`dW*(w*dW + (1-w)*dB) < 0`, which holds when the two terms disagree in sign
+*and* `w < |dB|/(|dW|+|dB|)`. Over the 23 opposite-sign pairs here the smallest
+such critical weight is 0.0276, fifteen times the larger observed `w`, which is
+why the sign test and the exact condition agree on all 72 pairs. The per-pair
+values are in `results/public_dti_critical_weight.csv`.
+
+Two sources of variation are kept apart. The sweeps above vary the training
+draw on one fixed test set; `public_dti_bootstrap.py` varies the test set
+instead, resampling the eligible screens with replacement over 1000 replicates
+with every model's fitted scores held fixed, so a target drawn twice counts as
+two screens:
+
+```
+python public_dti_bootstrap.py --root /path/to/DrugBAN/datasets --replicates 1000
+python public_dti_bootstrap_analysis.py
+```
+
+Fitted scores are cached beside the output, so re-running the replicate loop
+does not refit anything. Three properties of this resampling are worth stating
+because they decide what the intervals mean. All test targets are resampled
+(1441 on BindingDB, 1822 on BioSNAP), not the 173 and 53 that pass the
+screening eligibility rule, so each replicate is a test set of the same
+construction as the original and the estimand matches the main text. A target
+drawn twice is entered as two screens with distinct identifiers, which is the
+usual cluster bootstrap convention and means comparisons between the two copies
+count as between-target. And one fit per model is used, so the intervals
+quantify target-sampling variability conditional on one fitted instance rather
+than uncertainty in the five-seed means the paper reports; both point estimates
+are printed side by side in `results/public_dti_bootstrap_exceptions.csv`. `public_dti_bootstrap_analysis.py` reports how often
+each inversion reproduces under target resampling and, for the four pairs the
+sign test misses, whether the screening difference is resolved away from zero.
+Six of the seven inverting cells inside those four pairs are not; the one that
+is, gradient boosting against the MLP on EF@5%, is a screening measure that
+genuinely does not follow within-target discrimination. Outputs:
+`results/public_dti_bootstrap.csv`, `..._pairs.csv`, `..._exceptions.csv`.
+
+## Is the inversion a label-quality artefact?
+
+M2OR is the one panel where the top-rank inversion appears and the one with the
+least reliable labels, so noise rather than test-set composition could produce
+it. Two tests bound that question from either side; neither refits a model.
+
+`results/M2OR_label_reliability_restriction.csv` restricts the M2OR screens by
+the receptor certification grade in `results/M2OR_receptor_reliability.csv`.
+Dropping the five receptors the audit rules ineligible leaves the inversion
+intact; on the 33 it certifies the booster leads the pooled column instead.
+Those 33 are also the best measured (`results/M2OR_certified_vs_rest.csv`), so
+label quality and data density cannot be separated across that split.
+
+```
+python label_noise_injection.py --draws 200
+```
+
+asks it the other way round: take ChEMBL kinase T1, where the orderings agree,
+and corrupt its **test** labels at M2OR's measured asymmetry (false negative
+0.339, false positive 0.090). The predictions are the released ones, so each
+target's ranking and its top-k set never change and only the labels move — a
+rank inversion is a property of the evaluation, not of the fit. At the measured
+rate the inversion appears in none of 1000 draws; the prior's deficit narrows
+from -0.104 to -0.062 because noise destroys within-target signal the learners
+have and the prior has none to lose, but the ordering flips only at 2.5 times
+that rate, where 55 per cent of labels disagree and every model has fallen
+below chance. Output: `results/chembl_label_noise_sweep.csv`.
+
 ## A published deep model on the same splits
 
 `drugban/` trains DrugBAN itself on the splits it is distributed with, five
@@ -402,3 +503,86 @@ here and is visible in their source. See `NOTICE` for attribution and
 We redistribute the file rather than download it so that the exact bytes the
 paper analysed stay available: the checkpoint in step 1 above is only meaningful
 against a fixed input.
+
+### Label-noise attenuation check
+
+`results/chembl_noise_theory_check.csv` compares the observed pooled AUROC
+under class-conditional test-label corruption with the attenuation the
+corruption-immunity property predicts:
+
+    AUC_noisy - 1/2 = c (AUC_clean - 1/2),
+    c = pi (1 - pi) (1 - alpha - beta) / (q (1 - q)),
+    q = pi (1 - alpha) + (1 - pi) beta
+
+with alpha = 0.339s, beta = 0.090s at multiplier s, and clean prevalence
+pi = 0.5160 on the ChEMBL kinase T1 panel. The critical multiplier is
+s = 1/(0.339 + 0.090) = 2.331, where alpha + beta = 1 and every model collapses
+to chance; above it c is negative and the ordering reverses. Theory and
+simulation agree to below 1e-4 on the model-to-model difference at every
+multiplier below the critical point. Columns: `mult`, `ab` (alpha+beta), `c`,
+`prior_pred`, `prior_obs`, `best_pred`, `best_obs`, `gap_pred`, `gap_obs`.
+
+### Reference verification
+
+`results/refs_verified.csv` is the registry check behind the manuscript's
+bibliography: one row per entry, with the DOI, whether it resolves, and
+Crossref's own title, first author, year, journal, volume and pages beside the
+values the bibliography prints, plus the retraction and correction flags. Of 56
+entries, 51 carry a DOI and all 51 resolve at Crossref with a matching first
+author and year; none is retracted and none carries a correction or an
+expression of concern. The five without a DOI are a JMLR paper, the RDKit
+release, a NeurIPS 2019 paper, an arXiv preprint and a PMLR paper, none of
+which has one; each was checked against its proceedings or archive page. Four
+entries print a fuller page range than Crossref's record, which carries only
+the first page for those JSTOR deposits.
+
+### Benchmarks from other fields
+
+`nonmolecular.py` asks the paper's question outside chemistry, on two public
+benchmarks that this repository does not redistribute (both are downloaded on
+first run):
+
+- **MovieLens 100K** — a group is a user, and the task scored is the
+  retrospective ranking of that user's own held-out films, not a
+  recommendation drawn from the catalogue. 943 users give `w = 0.0018`, within
+  a factor of two of BindingDB's. A user prior that uses no item information
+  reaches a pooled AUROC of 0.680 while scoring exactly 0.500 within a user,
+  and returns 2.88 liked items in a top five against item popularity's 3.85.
+  A rank-20 truncated-SVD matrix factorisation then leads item popularity on
+  the pooled metric by +0.024 (interval +0.016 to +0.032, ahead in all five
+  splits) and trails it on the within-user term by −0.049 (−0.052 to −0.045,
+  behind in all five): the two terms order the same pair of models oppositely.
+  Over ranks 5 to 100 the within-user term places the factorisation behind
+  popularity at every rank in every split, while the mean pooled gap is
+  positive at four of the five ranks
+  (`results/nonmolecular_movielens_rank_sweep.csv`).
+
+  No target encoding is used anywhere in this analysis. The prior and
+  popularity apply a training-row rate to the *test* rows, and the
+  factorisation decomposes the training labels only, so no row's own label can
+  enter its own score. An earlier draft used a gradient booster whose features
+  were per-user and per-item label means computed over training rows including
+  each row's own label; that self-inclusion inflated its fitted performance and
+  its result has been withdrawn. `CHANGELOG.md` records the change.
+- **UCI heart disease** — a group is one of four collecting sites, whose
+  prevalence runs from 0.36 to 0.94. Four groups give `w = 0.237` and the two
+  orderings agree, gradient boosting leading both terms; the site prior still
+  reaches 0.736 pooled while being exactly chance within a site.
+
+The decomposition is the same function used for the molecular panels, and it
+asserts on every call that a group-constant score gives a within-group AUROC of
+exactly 0.500 and that the identity closes to floating-point precision. Outputs
+are `results/nonmolecular_decomposition.csv`,
+`results/nonmolecular_movielens_topk.csv`,
+`results/nonmolecular_movielens_rank_sweep.csv`,
+`results/nonmolecular_movielens_sweep_raw.csv` and
+`results/nonmolecular_paired.csv`.
+
+Neither data set is redistributed here. MovieLens 100K is distributed by
+GroupLens Research at the University of Minnesota; its terms permit research
+use, require that publications acknowledge the data set (Harper & Konstan 2015,
+`10.1145/2827872`) and do not permit redistribution without separate
+permission, so only the derived tables above appear in this repository. The
+Heart Disease data set is UCI Machine Learning Repository entry 45
+(`10.24432/C52P4X`), contributed by Janosi, Steinbrunn, Pfisterer and Detrano,
+under the Creative Commons Attribution 4.0 International licence.

@@ -196,7 +196,7 @@ def fig1(res, out):
           % (len(M), n_all))
 
     fig = plt.figure(figsize=(FIGW, 2.45))
-    gs = fig.add_gridspec(1, 3, wspace=0.42, left=0.075, right=0.985,
+    gs = fig.add_gridspec(1, 3, wspace=0.52, left=0.075, right=0.985,
                           top=0.88, bottom=0.21)
     ax = [fig.add_subplot(gs[0, i]) for i in range(3)]
 
@@ -259,59 +259,89 @@ def fig1(res, out):
     A.set_xlabel("pairs of an M2OR T1 test fold", labelpad=2)
     letter(A, "a")
 
-    # b: the identity, fold by fold
-    lhs = M.auc_pooled.values
-    wv = (M.pairs_within / (M.pairs_within + M.pairs_between)).values
-    rhs = wv * M.auc_within.values + (1 - wv) * M.auc_between.values
-    err = np.abs(lhs - rhs)
-    ax[1].scatter(lhs, rhs, s=9, color=DBLUE, alpha=0.55, linewidth=0,
-                  zorder=3)
-    ax[1].plot([0.2, 1.0], [0.2, 1.0], "--", color="k", linewidth=0.9, zorder=2)
-    ax[1].set_xlabel("pooled AUROC, as reported")
-    ax[1].set_ylabel("rebuilt from the two terms", labelpad=3)
-    ax[1].set_xlim(0.2, 1.0); ax[1].set_ylim(0.2, 1.0)
-    ax[1].annotate("$w\\,$AUROC$_{\\rm within}+(1-w)\\,$AUROC$_{\\rm between}$\n"
-                   "%d folds $\\times$ models\n"
-                   "max $|$difference$|$ = %.0e" % (len(M), err.max()),
-                   xy=(0.04, 0.97), xycoords="axes fraction", fontsize=6.3,
-                   va="top", linespacing=1.35)
-    print("F1b  %d rows, max identity error %.3g" % (len(M), err.max()))
+    # b: the weight on every panel in the paper, ours and those built by other
+    # groups. This is the figure's claim: a reader cannot tell from a published
+    # AUROC how little of it is the within-target term, and this says how little.
+    # The two non-molecular panels are read from the released table rather than
+    # written in, so this bar cannot drift from the analysis behind it.
+    NM = pd.read_csv(os.path.join(res, "nonmolecular_decomposition.csv"))
+    w_ml = float(NM[NM.dataset == "movielens"].w.mean())
+    w_ht = float(NM[NM.dataset == "heart"].w.mean())
+    panels = [("heart, sites", w_ht, GREEN),
+              ("ChEMBL kinase", 0.0941, GREY), ("GPCR-60", 0.0244, GREY),
+              ("M2OR", 0.0033, GREY), ("MovieLens", w_ml, GREEN),
+              ("BindingDB", 0.0018, LBLUE),
+              ("BioSNAP", 0.0004, LBLUE), ("Human", 0.0004, LBLUE)]
+    yy = np.arange(len(panels))
+    ax[1].barh(yy, [p[1] for p in panels], 0.70,
+               color=[p[2] for p in panels], zorder=3)
+    for i, (nm, v, _) in enumerate(panels):
+        ax[1].annotate("%.2f%%" % (100 * v), xy=(v, i), xytext=(4, 0),
+                       textcoords="offset points", fontsize=6.1,
+                       va="center", ha="left")
+        print("F1b  %-20s w = %.4f" % (nm, v))
+    ax[1].set_yticks(yy)
+    ax[1].set_yticklabels([p[0] for p in panels], fontsize=6.1)
+    ax[1].set_xscale("log")
+    ax[1].set_xlim(2.4e-4, 1.4)
+    ax[1].set_xlabel("$w$, within-group pair share")
+    ax[1].invert_yaxis()
+    ax[1].legend(handles=[Patch(facecolor=GREY, label="chemistry, built here"),
+                          Patch(facecolor=LBLUE, label="chemistry, others"),
+                          Patch(facecolor=GREEN, label="other fields")],
+                 loc="lower right", fontsize=5.8, frameon=False,
+                 handlelength=1.0, handleheight=0.8, borderpad=0.1,
+                 labelspacing=0.22)
     tidy(ax[1]); letter(ax[1], "b")
 
-    # c: w against 1/K on three panels
-    panels = [("M2OR", 672, 0.0033, 0.0019, 0.0057, GREY, (9, 5), "left"),
-              ("GPCR, 60", 60, 0.0244, 0.0228, 0.0260, GREEN, (11, 1), "left"),
-              ("ChEMBL kinase", 10, 0.0941, 0.080, 0.104, DBLUE, (10, 2),
-               "left")]
-    kk = np.logspace(0.5, 3.0, 50)
-    ax[2].plot(kk, 1.0 / kk, ":", color="k", linewidth=1.0, zorder=2)
-    ax[2].annotate("$1/K$", xy=(26, 1.0 / 26), xytext=(-3, -10),
-                   textcoords="offset points", fontsize=7, color="#444444",
-                   ha="right", va="top")
-    # The pre-registered interval is drawn as a band at K = 60 so that a reader
-    # can see the prediction and the outcome in the same axes.
-    ax[2].add_patch(Rectangle((48, 0.008), 26, 0.035 - 0.008, facecolor=GREEN,
-                              alpha=0.18, edgecolor="none", zorder=1))
-    ax[2].annotate("fixed in advance", xy=(46, 0.0072), fontsize=6.3,
-                   color=GREEN, ha="right", va="top", zorder=5)
-    for name, k, wob, lo, hi, c, off, ha in panels:
-        ax[2].errorbar([k], [wob], yerr=[[wob - lo], [hi - wob]], fmt="o",
-                       color=c, markersize=5, linewidth=1.0, capsize=2,
-                       zorder=4, markeredgecolor="white", markeredgewidth=0.5)
-        ax[2].annotate(name, xy=(k, wob), xytext=off,
-                       textcoords="offset points", fontsize=7, ha=ha,
-                       va="center", color=c, zorder=5)
-        print("F1c  %-14s K=%4d  1/K=%.4f  w=%.4f" % (name, k, 1.0 / k, wob))
-    ax[2].set_xscale("log"); ax[2].set_yscale("log")
-    ax[2].set_xlabel("targets in the panel, $K$")
-    ax[2].set_ylabel("$w$, within-target pair share")
-    ax[2].set_xlim(5, 4000); ax[2].set_ylim(1e-3, 0.6)
-    tidy(ax[2]); letter(ax[2], "c")
+    # c: what that costs on the primary task -- the pooled metric against what a
+    # per-target screen recovers, the one panel of this paper's own benchmark
+    S = pd.read_csv(os.path.join(res, "screening_M2OR_T1.csv"))
+    pooled = M[M.task == "T1"].groupby("model").auc_pooled.mean()
+    h = by_fold(S).hits_at_budget
+    print("F1c  M2OR T1 pooled against actives per ten assays")
+    scatter_models(ax[2], pooled, h, MODELS, PLACE_M2OR)
+    for m in MODELS:
+        print("     %-14s pooled %.3f  actives/10 assays %.2f"
+              % (m, pooled[m], h[m]))
+    ax[2].set_xlabel("pooled AUROC")
+    ax[2].set_ylabel("actives per ten assays")
+    tidy(ax[2]); fit_texts(ax[2]); letter(ax[2], "c")
 
     save(fig, out, "nc1.png")
 
 
 # ------------------------------------------------------------------- figure 2
+
+def figS_identity(res, out):
+    """The identity holds on every fold and model: a check, not a finding."""
+    W = pd.read_csv(os.path.join(res, "within_receptor.csv"))
+    M = W[W.task.isin(["T1", "T2", "T3"]) & W.model.notna()].copy()
+    n_all = len(M)
+    M = M[(M.pairs_within + M.pairs_between > 0)
+          & M.auc_within.notna() & M.auc_between.notna()].copy()
+    fig = plt.figure(figsize=(3.4, 3.0))
+    ax = fig.add_subplot(111)
+    lhs = M.auc_pooled.values
+    wv = (M.pairs_within / (M.pairs_within + M.pairs_between)).values
+    rhs = wv * M.auc_within.values + (1 - wv) * M.auc_between.values
+    err = np.abs(lhs - rhs)
+    ax.scatter(lhs, rhs, s=9, color=DBLUE, alpha=0.55, linewidth=0, zorder=3)
+    ax.plot([0.2, 1.0], [0.2, 1.0], "--", color="k", linewidth=0.9, zorder=2)
+    ax.set_xlabel("pooled AUROC, as reported")
+    ax.set_ylabel("rebuilt from the two terms", labelpad=3)
+    ax.set_xlim(0.2, 1.0); ax.set_ylim(0.2, 1.0)
+    ax.annotate("$w\\,$AUROC$_{\\rm within}+(1-w)\\,$AUROC$_{\\rm between}$\n"
+                "%d of %d folds $\\times$ models\n"
+                "max $|$difference$|$ = %.0e" % (len(M), n_all, err.max()),
+                xy=(0.04, 0.97), xycoords="axes fraction", fontsize=6.3,
+                va="top", linespacing=1.35)
+    print("\nFS-identity  %d rows, max identity error %.3g" % (len(M), err.max()))
+    tidy(ax)
+    fig.subplots_adjust(left=0.19, right=0.97, top=0.97, bottom=0.14)
+    save(fig, out, "figS_identity.png")
+
+
 def fig2(res, out):
     """The decomposition by task and model, and the receptor-specific part."""
     W = pd.read_csv(os.path.join(res, "within_receptor.csv"))
@@ -773,9 +803,14 @@ def fig7(res, out):
     # than take a standard deviation on trust.
     dpath = os.path.join(res, "drugban", "drugban_decomposition.csv")
     RAW = pd.read_csv(dpath) if os.path.exists(dpath) else None
-    DB = (RAW.groupby("dataset")[RAW.select_dtypes("number").columns]
-          .agg(["mean", "std"]) if RAW is not None else None)
     NSEED = int(RAW.seed.nunique()) if RAW is not None else 0
+    # Every predictor is summarised over the same five seeds. Reporting a
+    # stochastic learner from one fit beside a five-seed mean is not a
+    # like-for-like comparison, and on enrichment a single draw of the booster
+    # sits more than a standard deviation from its own mean.
+    SUM = pd.read_csv(os.path.join(res, "public_dti_summary.csv")) \
+            .set_index(["dataset", "model"])
+    SWEEP = pd.read_csv(os.path.join(res, "public_dti_seed_sweep.csv"))
 
     # Mean attainable EF@5% per benchmark: each eligible screen is bounded by
     # min(k5, n_pos) / (k5 * prevalence), using the same eligibility rule and
@@ -829,10 +864,18 @@ def fig7(res, out):
                  labelspacing=0.35, bbox_to_anchor=(1.0, -0.02))
     tidy(ax[0]); letter(ax[0], "a")
 
-    # b-d: the same three predictors, three ways of scoring them.
+    # b-d: five predictors, three ways of scoring them. The two extra
+    # learners are the paper's own reference models at the same fixed settings
+    # (run_benchmark.py), added so that the public benchmarks carry the same
+    # model set as the panels built here.
     # Human carries a single screen with at least ten records and both classes,
     # so its screening column is not reported anywhere in this paper; the figure
     # omits it rather than drawing a bar the text says not to read.
+    ARMS = [("TargetPrior", "target-only prior", PRIOR),
+            ("MorganLogistic", "logistic", LBLUE),
+            ("MorganRandomForest", "random forest", GREY),
+            ("MorganHistGB", "gradient boosting", DBLUE),
+            ("DrugBAN", "DrugBAN (%d seeds)" % NSEED, DEEP)]
     MEAS = [("auc_pooled", "pooled AUROC", None, None),
             ("auc_within", "within-target AUROC", None, None),
             ("ef_5", "enrichment at 5%", 1.0, ("bindingdb", "biosnap"))]
@@ -842,90 +885,193 @@ def fig7(res, out):
         dss = [d for d in NAMES if not np.isnan(R.loc[(d, "TargetPrior"), col])
                and (only is None or d in only)]
         x = np.arange(len(dss))
-        pv = [R.loc[(d, "TargetPrior"), col] for d in dss]
-        lv = [R.loc[(d, "MorganHistGB"), col] for d in dss]
-        # three bars per benchmark, side by side and non-overlapping
-        W, OFF = 0.26, 0.27
-        A.bar(x - OFF, pv, W, color=PRIOR, zorder=3,
-              label="target-only prior" if j == 0 else None)
-        A.bar(x, lv, W, color=LEARN, zorder=3,
-              label="fingerprint model" if j == 0 else None)
-        # DrugBAN was not trained on Human (one eligible screen, and the
-        # prespecification named only the other two), so its bar is absent
-        # there rather than invented.
-        dv = de = None
-        if DB is not None:
-            dv = [float(DB.loc[d, (col, "mean")]) if d in DB.index else np.nan
-                  for d in dss]
-            de = [float(DB.loc[d, (col, "std")]) if d in DB.index else 0.0
-                  for d in dss]
-            A.bar(x + OFF, dv, W, color=DEEP, zorder=3,
-                  yerr=de, error_kw=dict(lw=0.8, capsize=1.6),
-                  label="DrugBAN (%d seeds)" % NSEED if j == 0 else None)
+        W = 0.155
+        offs = np.linspace(-2, 2, len(ARMS)) * (W + 0.012)
+        vals = {}
+        for (arm, albl, c), off in zip(ARMS, offs):
+            v, e = [], []
+            for d in dss:
+                if (d, arm) in SUM.index:
+                    v.append(float(SUM.loc[(d, arm), col]))
+                    e.append(float(SUM.loc[(d, arm), col + "_sd"]))
+                else:                      # Human: no five-seed sweep for it
+                    v.append(R.loc[(d, arm), col] if (d, arm) in R.index
+                             else np.nan)
+                    e.append(0.0)
+            A.bar(x + off, v, W, color=c, zorder=3, yerr=e,
+                  error_kw=dict(lw=0.7, capsize=1.2),
+                  label=albl if j == 0 else None)
+            src = (RAW.rename(columns={"dataset": "dataset"})
+                   if arm == "DrugBAN" else
+                   SWEEP[SWEEP.model == arm])
             for xi, d in enumerate(dss):
-                if d not in set(RAW.dataset):
+                if src is None or d not in set(src.dataset):
                     continue
-                pts = RAW[RAW.dataset == d][col].to_numpy(float)
-                A.scatter(np.full(len(pts), xi + OFF), pts, s=3.0,
-                          facecolor="white", edgecolor="#1b3d2a",
-                          linewidths=0.45, zorder=5, clip_on=False,
-                          label="individual seeds" if (j == 0 and xi == 0)
+                pts = src[src.dataset == d][col].to_numpy(float)
+                if len(pts) < 2:
+                    continue
+                A.scatter(np.full(len(pts), xi + off), pts, s=2.0,
+                          facecolor="white", edgecolor="#333333",
+                          linewidths=0.35, zorder=5, clip_on=False,
+                          label="individual seeds"
+                          if (j == 0 and xi == 0 and arm == "DrugBAN")
                           else None)
+            vals[arm] = (v, off)
         if ref is not None:
             A.axhline(ref, color="k", ls=":", linewidth=0.9, zorder=2)
             A.annotate("chance", xy=(0.012, ref),
                        xycoords=("axes fraction", "data"),
                        xytext=(0, 2), textcoords="offset points", fontsize=6.8,
                        ha="left", va="bottom", color="#555555")
-            # Each screen is bounded by its own prevalence, EF_max,r <= 1/p_r,
-            # so the ceiling is the mean of those bounds over eligible screens
-            # and not 1 / the benchmark-wide positive rate.
             for xi, d in enumerate(dss):
-                A.plot([xi - 0.42, xi + 0.42], [CEIL[d]] * 2, ls=(0, (4, 2)),
+                A.plot([xi - 0.46, xi + 0.46], [CEIL[d]] * 2, ls=(0, (4, 2)),
                        color="#777777", lw=0.9, zorder=4)
-                A.annotate("%.2f" % CEIL[d], xy=(xi + 0.42, CEIL[d]),
+                A.annotate("%.2f" % CEIL[d], xy=(xi + 0.46, CEIL[d]),
                            xytext=(2, 0), textcoords="offset points",
                            fontsize=5.8, ha="left", va="center",
                            color="#777777")
         if col == "auc_within":
             A.axhline(0.5, color="k", ls=":", linewidth=0.9, zorder=2)
-        fmt = "%.2f" if col == "ef_5" else "%.3f"
         if is_auc:
-            # An AUROC cannot exceed 1, so the axis stops there; value labels
-            # sit inside the bars rather than pushing the axis past 1.
             A.set_ylim(0, 1.0)
             A.set_yticks([0, 0.25, 0.5, 0.75, 1.0])
         else:
-            top = max([max(pv), max(lv)]
-                      + ([np.nanmax(dv)] if dv is not None
-                         and not np.all(np.isnan(dv)) else [])
+            top = max([np.nanmax(v) for v, _ in vals.values()]
                       + [CEIL[d] for d in dss if d in CEIL])
             A.set_ylim(0, top * 1.10)
-        for xi, (a_, b_) in enumerate(zip(pv, lv)):
-            trio = [(-OFF, a_), (0.0, b_)]
-            if dv is not None and not np.isnan(dv[xi]):
-                trio.append((OFF, dv[xi]))
-            for off, val in trio:
+        # Five bars per group leave no room for a legible in-bar label at
+        # journal size, so only the chemistry-free prior is written on the
+        # figure; every other value is in Supplementary Table S11.
+        fmt = "%.2f" if col == "ef_5" else "%.3f"
+        for arm, (v, off) in vals.items():
+            if arm != "TargetPrior":
+                continue
+            # in the enrichment panel the chance line and the attainable
+            # ceiling both sit beside the prior's bar, so the label goes
+            # inside it there and above it where there is clear space
+            inside = not is_auc
+            for xi, val in enumerate(v):
+                if np.isnan(val):
+                    continue
                 A.annotate(fmt % val, xy=(xi + off, val), ha="center",
-                           textcoords="offset points", fontsize=5.8,
-                           xytext=(0, -3), va="top", color="white", zorder=6)
+                           textcoords="offset points", fontsize=6.2,
+                           xytext=(0, -3.0) if inside else (0, 2.5),
+                           va="top" if inside else "bottom",
+                           color="white" if inside else "#1f4e79",
+                           rotation=90, zorder=6)
         A.set_xticks(x)
         A.set_xticklabels([NAMES[d] for d in dss], fontsize=7.4)
         A.set_ylabel(lab, fontsize=8.0)
         if j == 0:
-            A.legend(frameon=False, fontsize=7.0, loc="upper left", ncol=2,
-                     handlelength=1.1, borderpad=0.1, columnspacing=1.4,
-                     bbox_to_anchor=(-0.02, -0.14))
+            A.legend(frameon=False, fontsize=6.0, loc="upper left", ncol=3,
+                     handlelength=1.0, borderpad=0.1, columnspacing=1.0,
+                     handletextpad=0.4, bbox_to_anchor=(-0.02, -0.14))
         tidy(A); letter(A, "bcd"[j])
         print("F7%s  %s" % ("bcd"[j], lab))
-        for d, a_, b_ in zip(dss, pv, lv):
-            print("     %-11s prior %.3f  model %.3f" % (NAMES[d], a_, b_))
-        if dv is not None:
-            print("     DrugBAN     " + "  ".join(
-                "%s %.4f+-%.4f" % (NAMES[d], m_, e_)
-                for d, m_, e_ in zip(dss, dv, de) if not np.isnan(m_)))
+        for arm, (v, _) in vals.items():
+            print("     %-19s " % arm + "  ".join(
+                "%s %.4f" % (NAMES[d], x_) for d, x_ in zip(dss, v)
+                if not np.isnan(x_)))
 
     save(fig, out, "nc7.png")
+
+
+
+def fig8(res, out):
+    """The same decomposition outside chemistry, in two compositions."""
+    D = pd.read_csv(os.path.join(res, "nonmolecular_decomposition.csv"))
+    K = pd.read_csv(os.path.join(res, "nonmolecular_movielens_topk.csv"))
+    ML = D[D.dataset == "movielens"]
+    HT = D[D.dataset == "heart"]
+    PRIOR, MID, FIT = RED, LBLUE, DBLUE
+
+    fig = plt.figure(figsize=(FIGW, 2.6))
+    gs = fig.add_gridspec(1, 3, wspace=0.46, left=0.075, right=0.985,
+                          top=0.90, bottom=0.26)
+    ax = [fig.add_subplot(gs[0, i]) for i in range(3)]
+
+    order = ["user prior", "item popularity", "matrix factorisation"]
+    SHORTN = {"user prior": "user\nprior", "item popularity": "item\npopularity",
+              "matrix factorisation": "matrix\nfactorisation"}
+    cols = [PRIOR, MID, FIT]
+    m = ML.groupby("model")[["pooled", "within"]].mean()
+    x = np.arange(len(order))
+    for i, (key, hatch, lab) in enumerate([("pooled", None, "pooled"),
+                                           ("within", "///", "within a user")]):
+        ax[0].bar(x + (i - 0.5) * 0.36, [m.loc[k, key] for k in order], 0.33,
+                  color=cols, alpha=1.0 if i == 0 else 0.42, hatch=hatch,
+                  zorder=3, edgecolor="white", linewidth=0.5, label=lab)
+    ax[0].axhline(0.5, color="k", ls=":", linewidth=0.9, zorder=2)
+    ax[0].annotate("chance", xy=(-0.42, 0.503), fontsize=6.3, va="bottom",
+                   ha="left", color="#555555")
+    ax[0].set_xticks(x)
+    ax[0].set_xticklabels([SHORTN[k] for k in order], fontsize=6.6)
+    ax[0].set_ylim(0.45, 0.82)
+    ax[0].set_ylabel("AUROC")
+    ax[0].legend(loc="upper left", fontsize=6.2, frameon=False,
+                 handlelength=1.1, handleheight=0.8, borderpad=0.1,
+                 labelspacing=0.25)
+    ax[0].annotate("MovieLens 100K, 943 users, $w$ = %.4f" % ML.w.mean(),
+                   xy=(0.5, 1.03), xycoords="axes fraction", ha="center",
+                   va="bottom", fontsize=6.8)
+    print("\nF8a  MovieLens")
+    for k in order:
+        print("     %-22s pooled %.4f  within %.4f"
+              % (k, m.loc[k, "pooled"], m.loc[k, "within"]))
+    tidy(ax[0]); letter(ax[0], "a")
+
+    # b: the retrospective per-user top five, which follows the within-user term
+    h = K.groupby("model").hits_at_5.mean()
+    sd = K.groupby("model").hits_at_5.std(ddof=1)
+    ax[1].bar(x, [h[k] for k in order], 0.52, color=cols, zorder=3)
+    ax[1].errorbar(x, [h[k] for k in order], yerr=[sd[k] for k in order],
+                   fmt="none", ecolor="#444444", elinewidth=0.9, capsize=2.5,
+                   zorder=4)
+    for i, k in enumerate(order):
+        ax[1].annotate("%.2f" % h[k], xy=(i, h[k]), xytext=(0, 5),
+                       textcoords="offset points", ha="center", fontsize=6.6)
+    ax[1].set_xticks(x)
+    ax[1].set_xticklabels([SHORTN[k] for k in order], fontsize=6.6)
+    ax[1].set_ylim(0, 6.2)
+    ax[1].set_ylabel("items liked, of the top five")
+    ax[1].annotate("pooled AUROC prefers the\nfactorisation; this does not",
+                   xy=(1.5, 4.72), ha="center", va="bottom", fontsize=6.3,
+                   color="#333333", linespacing=1.4)
+    ax[1].plot([1, 2], [4.55, 4.55], color="#333333", lw=0.8, zorder=4)
+    for xx in (1, 2):
+        ax[1].plot([xx, xx], [4.4, 4.55], color="#333333", lw=0.8, zorder=4)
+    print("F8b  MovieLens top five: " +
+          ", ".join("%s %.3f" % (k, h[k]) for k in order))
+    tidy(ax[1]); letter(ax[1], "b")
+
+    # c: the other composition -- four sites, so w is two orders of magnitude up
+    ho = ["site prior", "gradient boosting"]
+    hm = HT.groupby("model")[["pooled", "within"]].mean()
+    xs = np.arange(len(ho))
+    for i, (key, hatch, lab) in enumerate([("pooled", None, "pooled"),
+                                           ("within", "///", "within a site")]):
+        ax[2].bar(xs + (i - 0.5) * 0.36, [hm.loc[k, key] for k in ho], 0.33,
+                  color=[PRIOR, FIT], alpha=1.0 if i == 0 else 0.42,
+                  hatch=hatch, zorder=3, edgecolor="white", linewidth=0.5,
+                  label=lab)
+    ax[2].axhline(0.5, color="k", ls=":", linewidth=0.9, zorder=2)
+    ax[2].set_xticks(xs)
+    ax[2].set_xticklabels(["site\nprior", "gradient\nboosting"], fontsize=6.6)
+    ax[2].set_ylim(0.45, 0.92)
+    ax[2].set_ylabel("AUROC")
+    ax[2].legend(loc="upper left", fontsize=6.2, frameon=False,
+                 handlelength=1.1, handleheight=0.8, borderpad=0.1,
+                 labelspacing=0.25)
+    ax[2].annotate("heart disease, 4 sites, $w$ = %.3f" % HT.w.mean(),
+                   xy=(0.5, 1.03), xycoords="axes fraction", ha="center",
+                   va="bottom", fontsize=6.8)
+    print("F8c  heart disease")
+    for k in ho:
+        print("     %-22s pooled %.4f  within %.4f"
+              % (k, hm.loc[k, "pooled"], hm.loc[k, "within"]))
+    tidy(ax[2]); letter(ax[2], "c")
+
+    save(fig, out, "nc8.png")
 
 
 if __name__ == "__main__":
@@ -936,9 +1082,10 @@ if __name__ == "__main__":
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     jobs = {"1": fig1, "2": fig2, "3": fig3, "4": fig4, "5": fig5,
-            "6": fig6, "7": fig7}
+            "6": fig6, "7": fig7, "8": fig8, "i": figS_identity}
     for k, fn in jobs.items():
         if a.only and k not in a.only:
             continue
         fn(a.res, a.out)
-        print("\nwrote nc%s.png" % k)
+        print("\nwrote %s" % ("figS_identity.png" if k == "i"
+                              else "nc%s.png" % k))
