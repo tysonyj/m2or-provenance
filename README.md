@@ -534,3 +534,28 @@ release, a NeurIPS 2019 paper, an arXiv preprint and a PMLR paper, none of
 which has one; each was checked against its proceedings or archive page. Four
 entries print a fuller page range than Crossref's record, which carries only
 the first page for those JSTOR deposits.
+
+### Benchmarks from other fields
+
+`nonmolecular.py` asks the paper's question outside chemistry, on two public
+benchmarks that this repository does not redistribute (both are downloaded on
+first run):
+
+- **MovieLens 100K** — a group is a user, and the deployed task is ranking that
+  user's own candidate films. 943 users give `w = 0.0018`, within a factor of
+  two of BindingDB's. A user prior that uses no item information reaches a
+  pooled AUROC of 0.680 while scoring exactly 0.500 within a user. The pooled
+  metric separates gradient boosting from item popularity by +0.056 (interval
+  +0.052 to +0.060, ahead in all five splits) while their within-user AUROCs
+  differ by −0.0006 the other way and the lists users receive are the same,
+  3.85 liked items in the top five for each.
+- **UCI heart disease** — a group is one of four collecting sites, whose
+  prevalence runs from 0.36 to 0.94. Four groups give `w = 0.237` and the two
+  orderings agree; the site prior still reaches 0.736 pooled while being
+  exactly chance within a site.
+
+The decomposition is the same function used for the molecular panels, and it
+asserts on every call that a group-constant score gives a within-group AUROC of
+exactly 0.500 and that the identity closes to floating-point precision. Outputs
+are `results/nonmolecular_decomposition.csv`,
+`results/nonmolecular_movielens_topk.csv` and `results/nonmolecular_paired.csv`.

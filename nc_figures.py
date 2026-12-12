@@ -196,7 +196,7 @@ def fig1(res, out):
           % (len(M), n_all))
 
     fig = plt.figure(figsize=(FIGW, 2.45))
-    gs = fig.add_gridspec(1, 3, wspace=0.42, left=0.075, right=0.985,
+    gs = fig.add_gridspec(1, 3, wspace=0.52, left=0.075, right=0.985,
                           top=0.88, bottom=0.21)
     ax = [fig.add_subplot(gs[0, i]) for i in range(3)]
 
@@ -262,28 +262,36 @@ def fig1(res, out):
     # b: the weight on every panel in the paper, ours and those built by other
     # groups. This is the figure's claim: a reader cannot tell from a published
     # AUROC how little of it is the within-target term, and this says how little.
-    panels = [("ChEMBL kinase", 0.0941, GREY), ("GPCR-60", 0.0244, GREY),
-              ("M2OR", 0.0033, GREY), ("BindingDB", 0.0018, LBLUE),
+    # The two non-molecular panels are read from the released table rather than
+    # written in, so this bar cannot drift from the analysis behind it.
+    NM = pd.read_csv(os.path.join(res, "nonmolecular_decomposition.csv"))
+    w_ml = float(NM[NM.dataset == "movielens"].w.mean())
+    w_ht = float(NM[NM.dataset == "heart"].w.mean())
+    panels = [("heart, sites", w_ht, GREEN),
+              ("ChEMBL kinase", 0.0941, GREY), ("GPCR-60", 0.0244, GREY),
+              ("M2OR", 0.0033, GREY), ("MovieLens", w_ml, GREEN),
+              ("BindingDB", 0.0018, LBLUE),
               ("BioSNAP", 0.0004, LBLUE), ("Human", 0.0004, LBLUE)]
     yy = np.arange(len(panels))
-    ax[1].barh(yy, [p[1] for p in panels], 0.68,
+    ax[1].barh(yy, [p[1] for p in panels], 0.70,
                color=[p[2] for p in panels], zorder=3)
     for i, (nm, v, _) in enumerate(panels):
         ax[1].annotate("%.2f%%" % (100 * v), xy=(v, i), xytext=(4, 0),
-                       textcoords="offset points", fontsize=6.6,
+                       textcoords="offset points", fontsize=6.1,
                        va="center", ha="left")
-        print("F1b  %-14s w = %.4f" % (nm, v))
+        print("F1b  %-20s w = %.4f" % (nm, v))
     ax[1].set_yticks(yy)
-    ax[1].set_yticklabels([p[0] for p in panels], fontsize=6.8)
+    ax[1].set_yticklabels([p[0] for p in panels], fontsize=6.1)
     ax[1].set_xscale("log")
-    ax[1].set_xlim(2.4e-4, 0.55)
-    ax[1].set_xlabel("$w$, within-target pair share")
+    ax[1].set_xlim(2.4e-4, 1.4)
+    ax[1].set_xlabel("$w$, within-group pair share")
     ax[1].invert_yaxis()
-    ax[1].legend(handles=[Patch(facecolor=GREY, label="built here"),
-                          Patch(facecolor=LBLUE, label="built by others")],
-                 loc="lower right", fontsize=6.2, frameon=False,
+    ax[1].legend(handles=[Patch(facecolor=GREY, label="chemistry, built here"),
+                          Patch(facecolor=LBLUE, label="chemistry, others"),
+                          Patch(facecolor=GREEN, label="other fields")],
+                 loc="lower right", fontsize=5.8, frameon=False,
                  handlelength=1.0, handleheight=0.8, borderpad=0.1,
-                 labelspacing=0.25)
+                 labelspacing=0.22)
     tidy(ax[1]); letter(ax[1], "b")
 
     # c: what that costs on the primary task -- the pooled metric against what a
@@ -968,6 +976,107 @@ def fig7(res, out):
     save(fig, out, "nc7.png")
 
 
+
+def fig8(res, out):
+    """The same decomposition outside chemistry, in two compositions."""
+    D = pd.read_csv(os.path.join(res, "nonmolecular_decomposition.csv"))
+    K = pd.read_csv(os.path.join(res, "nonmolecular_movielens_topk.csv"))
+    ML = D[D.dataset == "movielens"]
+    HT = D[D.dataset == "heart"]
+    PRIOR, MID, FIT = RED, LBLUE, DBLUE
+
+    fig = plt.figure(figsize=(FIGW, 2.6))
+    gs = fig.add_gridspec(1, 3, wspace=0.46, left=0.075, right=0.985,
+                          top=0.90, bottom=0.26)
+    ax = [fig.add_subplot(gs[0, i]) for i in range(3)]
+
+    # a: MovieLens -- the two terms for each of three recommenders
+    order = ["user prior", "item popularity", "gradient boosting"]
+    cols = [PRIOR, MID, FIT]
+    m = ML.groupby("model")[["pooled", "within"]].mean()
+    x = np.arange(len(order))
+    for i, (key, hatch, lab) in enumerate([("pooled", None, "pooled"),
+                                           ("within", "///", "within a user")]):
+        v = [m.loc[k, key] for k in order]
+        ax[0].bar(x + (i - 0.5) * 0.36, v, 0.33,
+                  color=[cols[j] for j in range(len(order))],
+                  alpha=1.0 if i == 0 else 0.42, hatch=hatch, zorder=3,
+                  edgecolor="white", linewidth=0.5, label=lab)
+    ax[0].axhline(0.5, color="k", ls=":", linewidth=0.9, zorder=2)
+    ax[0].annotate("chance", xy=(-0.42, 0.503), fontsize=6.3, va="bottom",
+                   ha="left", color="#555555")
+    ax[0].set_xticks(x)
+    ax[0].set_xticklabels(["user\nprior", "item\npopularity",
+                           "gradient\nboosting"], fontsize=6.6)
+    ax[0].set_ylim(0.45, 0.82)
+    ax[0].set_ylabel("AUROC")
+    ax[0].legend(loc="upper left", fontsize=6.2, frameon=False,
+                 handlelength=1.1, handleheight=0.8, borderpad=0.1,
+                 labelspacing=0.25)
+    ax[0].annotate("MovieLens 100K, 943 users, $w$ = %.4f"
+                   % ML.w.mean(), xy=(0.5, 1.03), xycoords="axes fraction",
+                   ha="center", va="bottom", fontsize=6.8)
+    print("\nF8a  MovieLens")
+    for k in order:
+        print("     %-18s pooled %.4f  within %.4f"
+              % (k, m.loc[k, "pooled"], m.loc[k, "within"]))
+    tidy(ax[0]); letter(ax[0], "a")
+
+    # b: what the user is actually sent -- the per-user top five
+    h = K.groupby("model").hits_at_5.mean()
+    sd = K.groupby("model").hits_at_5.std(ddof=1)
+    ax[1].bar(x, [h[k] for k in order], 0.52, color=cols, zorder=3)
+    ax[1].errorbar(x, [h[k] for k in order], yerr=[sd[k] for k in order],
+                   fmt="none", ecolor="#444444", elinewidth=0.9, capsize=2.5,
+                   zorder=4)
+    for i, k in enumerate(order):
+        ax[1].annotate("%.2f" % h[k], xy=(i, h[k]), xytext=(0, 5),
+                       textcoords="offset points", ha="center", fontsize=6.6)
+    ax[1].set_xticks(x)
+    ax[1].set_xticklabels(["user\nprior", "item\npopularity",
+                           "gradient\nboosting"], fontsize=6.6)
+    ax[1].set_ylim(0, 6.2)
+    ax[1].set_ylabel("items liked, of the top five")
+    ax[1].annotate("no difference, though the pooled\nAUROC separates them by 0.056",
+                   xy=(1.5, 4.72), ha="center", va="bottom", fontsize=6.3,
+                   color="#333333", linespacing=1.4)
+    ax[1].plot([1, 2], [4.55, 4.55], color="#333333", lw=0.8, zorder=4)
+    for xx in (1, 2):
+        ax[1].plot([xx, xx], [4.4, 4.55], color="#333333", lw=0.8, zorder=4)
+    print("F8b  MovieLens top five: " +
+          ", ".join("%s %.3f" % (k, h[k]) for k in order))
+    tidy(ax[1]); letter(ax[1], "b")
+
+    # c: the other composition -- four sites, so w is two orders of magnitude up
+    ho = ["site prior", "gradient boosting"]
+    hm = HT.groupby("model")[["pooled", "within"]].mean()
+    xs = np.arange(len(ho))
+    for i, (key, hatch, lab) in enumerate([("pooled", None, "pooled"),
+                                           ("within", "///", "within a site")]):
+        ax[2].bar(xs + (i - 0.5) * 0.36, [hm.loc[k, key] for k in ho], 0.33,
+                  color=[PRIOR, FIT], alpha=1.0 if i == 0 else 0.42,
+                  hatch=hatch, zorder=3, edgecolor="white", linewidth=0.5,
+                  label=lab)
+    ax[2].axhline(0.5, color="k", ls=":", linewidth=0.9, zorder=2)
+    ax[2].set_xticks(xs)
+    ax[2].set_xticklabels(["site\nprior", "gradient\nboosting"], fontsize=6.6)
+    ax[2].set_ylim(0.45, 0.92)
+    ax[2].set_ylabel("AUROC")
+    ax[2].legend(loc="upper left", fontsize=6.2, frameon=False,
+                 handlelength=1.1, handleheight=0.8, borderpad=0.1,
+                 labelspacing=0.25)
+    ax[2].annotate("heart disease, 4 sites, $w$ = %.3f" % HT.w.mean(),
+                   xy=(0.5, 1.03), xycoords="axes fraction", ha="center",
+                   va="bottom", fontsize=6.8)
+    print("F8c  heart disease")
+    for k in ho:
+        print("     %-18s pooled %.4f  within %.4f"
+              % (k, hm.loc[k, "pooled"], hm.loc[k, "within"]))
+    tidy(ax[2]); letter(ax[2], "c")
+
+    save(fig, out, "nc8.png")
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--res", default="results")
@@ -976,7 +1085,7 @@ if __name__ == "__main__":
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     jobs = {"1": fig1, "2": fig2, "3": fig3, "4": fig4, "5": fig5,
-            "6": fig6, "7": fig7, "i": figS_identity}
+            "6": fig6, "7": fig7, "8": fig8, "i": figS_identity}
     for k, fn in jobs.items():
         if a.only and k not in a.only:
             continue
