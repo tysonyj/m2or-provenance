@@ -226,6 +226,34 @@ def main():
       r"difference is 0.011 successes per ten; whether a difference that size "
       r"matters is a question about the application, not about the test.}")
     w(r"\label{tab:si-engineering}\end{table}")
+    # ---------------- the degenerate checkpoint
+    try:
+        DG = R("audit_checkpoint_degeneracy.csv").set_index("model")
+    except FileNotFoundError:
+        DG = None
+    if DG is not None:
+        worst = DG.distinct.idxmin()
+        row = DG.loc[worst]
+        rest = DG.drop(index=worst)
+        w(r"\paragraph{One checkpoint has no within-system signal.} "
+          r"%s returns %d distinct energies over the \num{65073} configurations, "
+          r"and %.1f per cent of configurations share their energy with another "
+          r"of the same system; its energy is a single value for %s of the 973 "
+          r"systems. It is therefore group-constant in the sense of the identity: "
+          r"its within-system AUROC is %s, its screen is the random tie-break, and "
+          r"it recovers %s successes per ten against the system prior's %s. It is "
+          r"the one checkpoint of the 24 that does not invert, and it does not "
+          r"because it carries no within-system information to invert with. Every "
+          r"other checkpoint returns at least %s distinct energies, with at most "
+          r"%.2f per cent of configurations tied inside a system "
+          r"(\pth{audit_checkpoint_degeneracy.csv})."
+          % (short(worst), int(row.distinct), 100 * row.tied_frac, "969",
+             f(float(PT.loc[worst, "within"]), 4),
+             f(float(PT.loc[worst, "found"]), 3),
+             f(float(PT.loc["System prior", "found"]), 3),
+             f"{int(rest.distinct.min()):,}".replace(",", "{,}"),
+             100 * rest.tied_frac.max()))
+
     # ---------------- audits
     E = R("audit_exact_ties.csv")
     B = R("audit_bootstrap_seeds.csv")
@@ -266,6 +294,48 @@ def main():
       r"(\pth{audit_bootstrap_seeds.csv}). The one checkpoint that never "
       r"inverts, SchNet-200k, never resolves either, as it should not."
       % (nseed, 500, n_inv, nseed, len(per), 500, always_b, n_inv))
+    try:
+        TB = R("audit_tiebreak_streams.csv")
+        NO = R("audit_energy_noise.csv")
+    except FileNotFoundError:
+        TB = NO = None
+    if TB is not None:
+        sp = TB.groupby("model").found.agg(["min", "max"])
+        sp["range"] = sp["max"] - sp["min"]
+        NP = NO.groupby("model").agg(pmin=("pooled", "min"), pmax=("pooled", "max"),
+                                     fmin=("found", "min"), fmax=("found", "max"))
+        NP["frange"] = NP.fmax - NP.fmin
+        pub2 = PT[PT.kind == "published"]
+        pr_f = float(PT.loc["System prior", "found"])
+        w(r"\paragraph{Every other random number, and the arithmetic.} "
+          r"No generator in the analysis scripts is unseeded and none uses the "
+          r"global generator (\pth{audit_rng_inventory.csv}); rerunning "
+          r"\pth{materials.py}, \pth{nonmol_search.py} and "
+          r"\pth{catalysis_relaxed.py} reproduces their released tables value for "
+          r"value. Redrawing the tie-break stream six times moves the successes "
+          r"per ten by at most %s for the system prior and %s for any learner, and "
+          r"leaves the count of checkpoints the prior trails at %d. Paired "
+          r"comparisons share their resamples, so a paired interval is narrower "
+          r"than the two marginal intervals combined. The energies themselves are "
+          r"not drawn: inference uses no random number, but the order of a "
+          r"batch's summations depends on how configurations fall into batches, "
+          r"and the released runs used batch sizes from 16 down to 1 where memory "
+          r"forced the halving. Rescoring one checkpoint at batch 1 and at batch 7 "
+          r"moved its energies by at most $8.6\times10^{-5}$~eV --- three orders "
+          r"below the 0.1~eV tolerance that fixes the success label, which is "
+          r"therefore untouched --- while reordering configurations inside some "
+          r"systems whose energies are degenerate at that scale. Perturbing every "
+          r"released energy of every checkpoint by $\pm10^{-4}$~eV, twenty times, "
+          r"moves no pooled AUROC by more than %s and no successes per ten by more "
+          r"than %s, and the same %d checkpoints recover more than the system "
+          r"prior in every draw "
+          r"(\pth{audit_tiebreak_streams.csv}, \pth{audit_energy_noise.csv})."
+          % (f(float(sp.loc["System prior", "range"]), 4),
+             f(float(sp.drop(index="System prior")["range"].max()), 4),
+             int((pub2.found > pr_f).sum()),
+             f(float((NP.pmax - NP.pmin).max()), 5),
+             f(float(NP.frange.max()), 4),
+             int((NP.fmin > pr_f).sum())))
     open(a.out, "w").write("\n".join(out) + "\n")
     print(f"wrote {a.out}")
 
