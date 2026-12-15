@@ -357,6 +357,25 @@ def main():
     BD.to_csv(f"{a.out}/catalysis_bootstrap.csv", index=False)
     print(BD.to_string(index=False, float_format=lambda x: f"{x:.4f}"))
 
+    # paired: each learner minus the adsorbate prior, on the same resamples
+    # (every key was appended on the same replicates, so the lists align)
+    pri = [k for k in keys if T.loc[k, "kind"] == "prior"][0]
+    G = []
+    for k in keys:
+        if k == pri:
+            continue
+        row = dict(model=k, reference=pri)
+        for q in ("pooled", "within", "found"):
+            d = np.array(acc[k][q], float) - np.array(acc[pri][q], float)
+            row.update({f"d_{q}": float(T.loc[k, q] - T.loc[pri, q]),
+                        f"{q}_lo": float(np.percentile(d, 2.5)),
+                        f"{q}_hi": float(np.percentile(d, 97.5))})
+        row["point_ratio_pooled_over_within"] = row["d_pooled"] / row["d_within"]
+        G.append(row)
+    GD = pd.DataFrame(G)
+    GD.to_csv(f"{a.out}/catalysis_gain_vs_prior.csv", index=False)
+    print(GD.to_string(index=False, float_format=lambda x: f"{x:.4f}"))
+
     json.dump(dict(n_relaxations=int(len(D)), n_systems=int(D.system_id.nunique()),
                    n_adsorbates=int(D.adsorbate.nunique()),
                    success_tol_eV=SUCCESS_TOL),

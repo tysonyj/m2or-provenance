@@ -265,31 +265,36 @@ def fig1(res, out):
     # The two non-molecular panels are read from the released table rather than
     # written in, so this bar cannot drift from the analysis behind it.
     NM = pd.read_csv(os.path.join(res, "nonmolecular_decomposition.csv"))
-    w_ml = float(NM[NM.dataset == "movielens"].w.mean())
     w_ht = float(NM[NM.dataset == "heart"].w.mean())
+    CAT = pd.read_csv(os.path.join(res, "catalysis_summary.csv"))
+    w_oc = float(CAT[CAT.kind == "model"].w.mean())
+    MAT = pd.read_csv(os.path.join(res, "materials_summary.csv"))
+    w_mb = float(MAT[MAT.kind == "model"].w.mean())
     panels = [("heart, sites", w_ht, GREEN),
               ("ChEMBL kinase", 0.0941, GREY), ("GPCR-60", 0.0244, GREY),
-              ("M2OR", 0.0033, GREY), ("MovieLens", w_ml, GREEN),
-              ("BindingDB", 0.0018, LBLUE),
-              ("BioSNAP", 0.0004, LBLUE), ("Human", 0.0004, LBLUE)]
+              ("M2OR", 0.0033, GREY), ("BindingDB", 0.0018, LBLUE),
+              ("OC20-Dense", w_oc, GREEN),
+              ("BioSNAP", 0.0004, LBLUE), ("Human", 0.0004, LBLUE),
+              ("Matbench", w_mb, GREEN)]
     yy = np.arange(len(panels))
     ax[1].barh(yy, [p[1] for p in panels], 0.70,
                color=[p[2] for p in panels], zorder=3)
     for i, (nm, v, _) in enumerate(panels):
-        ax[1].annotate("%.2f%%" % (100 * v), xy=(v, i), xytext=(4, 0),
+        ax[1].annotate(("%.2f%%" if v >= 1e-4 else "%.4f%%") % (100 * v),
+                       xy=(v, i), xytext=(4, 0),
                        textcoords="offset points", fontsize=6.1,
                        va="center", ha="left")
         print("F1b  %-20s w = %.4f" % (nm, v))
     ax[1].set_yticks(yy)
     ax[1].set_yticklabels([p[0] for p in panels], fontsize=6.1)
     ax[1].set_xscale("log")
-    ax[1].set_xlim(2.4e-4, 1.4)
+    ax[1].set_xlim(1.2e-5, 60)
     ax[1].set_xlabel("$w$, within-group pair share")
     ax[1].invert_yaxis()
-    ax[1].legend(handles=[Patch(facecolor=GREY, label="chemistry, built here"),
-                          Patch(facecolor=LBLUE, label="chemistry, others"),
-                          Patch(facecolor=GREEN, label="other fields")],
-                 loc="lower right", fontsize=5.8, frameon=False,
+    ax[1].legend(handles=[Patch(facecolor=GREY, label="built here"),
+                          Patch(facecolor=LBLUE, label="built by others"),
+                          Patch(facecolor=GREEN, label="beyond molecules")],
+                 loc="lower right", bbox_to_anchor=(1.06, 0.0), fontsize=5.8, frameon=False,
                  handlelength=1.0, handleheight=0.8, borderpad=0.1,
                  labelspacing=0.22)
     tidy(ax[1]); letter(ax[1], "b")
@@ -978,98 +983,125 @@ def fig7(res, out):
 
 
 def fig8(res, out):
-    """The same decomposition outside chemistry, in two compositions."""
-    D = pd.read_csv(os.path.join(res, "nonmolecular_decomposition.csv"))
-    K = pd.read_csv(os.path.join(res, "nonmolecular_movielens_topk.csv"))
-    ML = D[D.dataset == "movielens"]
-    HT = D[D.dataset == "heart"]
-    PRIOR, MID, FIT = RED, LBLUE, DBLUE
+    """Beyond molecular screening: catalysis (OC20-Dense) and materials
+    (Matbench Discovery).  Every value is read from released tables."""
+    from scipy.stats import kendalltau
+    PRIOR = RED
+    RS = pd.read_csv(os.path.join(res, "catalysis_relaxed_summary.csv"), index_col=0)
+    RB = pd.read_csv(os.path.join(res, "catalysis_relaxed_boot.csv"))
+    PT = pd.read_csv(os.path.join(res, "catalysis_pretrained_summary.csv"), index_col=0)
+    MT = pd.read_csv(os.path.join(res, "materials_summary.csv"), index_col=0)
 
-    fig = plt.figure(figsize=(FIGW, 2.6))
-    gs = fig.add_gridspec(1, 3, wspace=0.46, left=0.075, right=0.985,
-                          top=0.90, bottom=0.26)
-    ax = [fig.add_subplot(gs[0, i]) for i in range(3)]
+    fig = plt.figure(figsize=(FIGW, 5.0))
+    gs = fig.add_gridspec(2, 2, wspace=0.34, hspace=0.52, left=0.085,
+                          right=0.985, top=0.95, bottom=0.10)
+    ax = [fig.add_subplot(gs[i // 2, i % 2]) for i in range(4)]
 
-    order = ["user prior", "item popularity", "matrix factorisation"]
-    SHORTN = {"user prior": "user\nprior", "item popularity": "item\npopularity",
-              "matrix factorisation": "matrix\nfactorisation"}
-    cols = [PRIOR, MID, FIT]
-    m = ML.groupby("model")[["pooled", "within"]].mean()
-    x = np.arange(len(order))
-    for i, (key, hatch, lab) in enumerate([("pooled", None, "pooled"),
-                                           ("within", "///", "within a user")]):
-        ax[0].bar(x + (i - 0.5) * 0.36, [m.loc[k, key] for k in order], 0.33,
-                  color=cols, alpha=1.0 if i == 0 else 0.42, hatch=hatch,
-                  zorder=3, edgecolor="white", linewidth=0.5, label=lab)
-    ax[0].axhline(0.5, color="k", ls=":", linewidth=0.9, zorder=2)
-    ax[0].annotate("chance", xy=(-0.42, 0.503), fontsize=6.3, va="bottom",
-                   ha="left", color="#555555")
-    ax[0].set_xticks(x)
-    ax[0].set_xticklabels([SHORTN[k] for k in order], fontsize=6.6)
-    ax[0].set_ylim(0.45, 0.82)
-    ax[0].set_ylabel("AUROC")
-    ax[0].legend(loc="upper left", fontsize=6.2, frameon=False,
-                 handlelength=1.1, handleheight=0.8, borderpad=0.1,
-                 labelspacing=0.25)
-    ax[0].annotate("MovieLens 100K, 943 users, $w$ = %.4f" % ML.w.mean(),
-                   xy=(0.5, 1.03), xycoords="axes fraction", ha="center",
-                   va="bottom", fontsize=6.8)
-    print("\nF8a  MovieLens")
-    for k in order:
-        print("     %-22s pooled %.4f  within %.4f"
-              % (k, m.loc[k, "pooled"], m.loc[k, "within"]))
+    # a: same two checkpoints before and after ML relaxation, and the prior
+    MOD = [("GemNet-OC", DBLUE), ("EqV2-31M", LBLUE)]
+    print("\nF8a  OC20-Dense, 80 sampled systems")
+    for m, c in MOD:
+        sp, rl = RS.loc[m + " single-point"], RS.loc[m + " relaxed"]
+        ax[0].annotate("", xy=(rl.pooled, rl.found), xytext=(sp.pooled, sp.found),
+                       arrowprops=dict(arrowstyle="-|>", color=c, lw=1.1,
+                                       shrinkA=3, shrinkB=3), zorder=3)
+        ax[0].scatter([sp.pooled], [sp.found], s=22, facecolor="white",
+                      edgecolor=c, linewidth=1.1, zorder=4)
+        ax[0].scatter([rl.pooled], [rl.found], s=26, color=c, zorder=4)
+        ax[0].annotate(m + ", relaxed", xy=(rl.pooled, rl.found),
+                       xytext=(7, 2 if m.startswith("EqV2") else -8),
+                       textcoords="offset points", ha="left", fontsize=6.3, color=c)
+        print("     %-10s single-point pooled %.4f found %.3f -> relaxed pooled "
+              "%.4f found %.3f" % (m, sp.pooled, sp.found, rl.pooled, rl.found))
+    pr = RS.loc["System prior"]
+    ax[0].scatter([pr.pooled], [pr.found], s=30, color=PRIOR, marker="D", zorder=4)
+    ax[0].annotate("system prior", xy=(pr.pooled, pr.found), xytext=(0, 6),
+                   textcoords="offset points", ha="center", fontsize=6.3,
+                   color=PRIOR)
+    ax[0].annotate("single-point, both models", xy=(sp.pooled, sp.found),
+                   xytext=(7, -2), textcoords="offset points", ha="left",
+                   va="center", fontsize=6.3, color="#555555")
+    ax[0].annotate("open: single-point\nfilled: relaxed", xy=(0.97, 0.55),
+                   xycoords="axes fraction", va="top", ha="right", fontsize=6.0,
+                   color="#555555")
+    print("     prior pooled %.4f found %.3f" % (pr.pooled, pr.found))
+    ax[0].set_xlabel("pooled AUROC")
+    ax[0].set_ylabel("successes per ten DFT calls")
+    ax[0].set_xlim(0.55, 0.84)
     tidy(ax[0]); letter(ax[0], "a")
 
-    # b: the retrospective per-user top five, which follows the within-user term
-    h = K.groupby("model").hits_at_5.mean()
-    sd = K.groupby("model").hits_at_5.std(ddof=1)
-    ax[1].bar(x, [h[k] for k in order], 0.52, color=cols, zorder=3)
-    ax[1].errorbar(x, [h[k] for k in order], yerr=[sd[k] for k in order],
-                   fmt="none", ecolor="#444444", elinewidth=0.9, capsize=2.5,
-                   zorder=4)
-    for i, k in enumerate(order):
-        ax[1].annotate("%.2f" % h[k], xy=(i, h[k]), xytext=(0, 5),
-                       textcoords="offset points", ha="center", fontsize=6.6)
-    ax[1].set_xticks(x)
-    ax[1].set_xticklabels([SHORTN[k] for k in order], fontsize=6.6)
-    ax[1].set_ylim(0, 6.2)
-    ax[1].set_ylabel("items liked, of the top five")
-    ax[1].annotate("pooled AUROC prefers the\nfactorisation; this does not",
-                   xy=(1.5, 4.72), ha="center", va="bottom", fontsize=6.3,
-                   color="#333333", linespacing=1.4)
-    ax[1].plot([1, 2], [4.55, 4.55], color="#333333", lw=0.8, zorder=4)
-    for xx in (1, 2):
-        ax[1].plot([xx, xx], [4.4, 4.55], color="#333333", lw=0.8, zorder=4)
-    print("F8b  MovieLens top five: " +
-          ", ".join("%s %.3f" % (k, h[k]) for k in order))
+    # b: the change from relaxation, within against pooled, with D
+    print("F8b  relaxed minus single-point, 95% cluster-bootstrap intervals")
+    xs = np.arange(len(MOD))
+    for k, (q, lab, alpha) in enumerate([("within", "within a system", 1.0),
+                                         ("pooled", "pooled", 0.45)]):
+        for i, (m, c) in enumerate(MOD):
+            r = RB[(RB.a == m + " relaxed") & (RB.b == m + " single-point")].iloc[0]
+            v, lo, hi = r["d_" + q], r[q + "_lo"], r[q + "_hi"]
+            xx = i + (k - 0.5) * 0.36
+            ax[1].bar(xx, v, 0.32, color=c, alpha=alpha, zorder=3,
+                      hatch=None if k == 0 else "///", edgecolor="white",
+                      linewidth=0.5, label=lab if i == 0 else None)
+            ax[1].errorbar(xx, v, yerr=[[v - lo], [hi - v]], color="k",
+                           lw=0.8, capsize=2, zorder=4)
+            print("     %-10s %-7s %+.4f [%+.4f, %+.4f]" % (m, q, v, lo, hi))
+    for i, (m, c) in enumerate(MOD):
+        r = RB[(RB.a == m + " relaxed") & (RB.b == m + " single-point")].iloc[0]
+        ax[1].annotate("$D$ = %+.2f\n[%+.2f, %+.2f]" % (
+            r.D_within_minus_pooled, r.D_lo, r.D_hi), xy=(i, 0.45),
+            ha="center", fontsize=6.0)
+        print("     %-10s D = %+.4f [%+.4f, %+.4f]" % (
+            m, r.D_within_minus_pooled, r.D_lo, r.D_hi))
+    ax[1].axhline(0, color="k", lw=0.7)
+    ax[1].set_xticks(xs); ax[1].set_xticklabels([m for m, _ in MOD])
+    ax[1].set_ylabel("AUROC change on relaxation")
+    ax[1].set_ylim(-0.06, 0.64)
+    ax[1].legend(loc="upper center", fontsize=6.0, frameon=False,
+                 bbox_to_anchor=(0.5, 1.0), handlelength=1.2)
     tidy(ax[1]); letter(ax[1], "b")
 
-    # c: the other composition -- four sites, so w is two orders of magnitude up
-    ho = ["site prior", "gradient boosting"]
-    hm = HT.groupby("model")[["pooled", "within"]].mean()
-    xs = np.arange(len(ho))
-    for i, (key, hatch, lab) in enumerate([("pooled", None, "pooled"),
-                                           ("within", "///", "within a site")]):
-        ax[2].bar(xs + (i - 0.5) * 0.36, [hm.loc[k, key] for k in ho], 0.33,
-                  color=[PRIOR, FIT], alpha=1.0 if i == 0 else 0.42,
-                  hatch=hatch, zorder=3, edgecolor="white", linewidth=0.5,
-                  label=lab)
-    ax[2].axhline(0.5, color="k", ls=":", linewidth=0.9, zorder=2)
-    ax[2].set_xticks(xs)
-    ax[2].set_xticklabels(["site\nprior", "gradient\nboosting"], fontsize=6.6)
-    ax[2].set_ylim(0.45, 0.92)
-    ax[2].set_ylabel("AUROC")
-    ax[2].legend(loc="upper left", fontsize=6.2, frameon=False,
-                 handlelength=1.1, handleheight=0.8, borderpad=0.1,
-                 labelspacing=0.25)
-    ax[2].annotate("heart disease, 4 sites, $w$ = %.3f" % HT.w.mean(),
-                   xy=(0.5, 1.03), xycoords="axes fraction", ha="center",
-                   va="bottom", fontsize=6.8)
-    print("F8c  heart disease")
-    for k in ho:
-        print("     %-22s pooled %.4f  within %.4f"
-              % (k, hm.loc[k, "pooled"], hm.loc[k, "within"]))
+    # c: every published OC20 checkpoint that ran, single-point, all systems
+    print("F8c  published OC20 checkpoints, group-seen, all 973 systems")
+    pub = PT[PT.kind == "published"]
+    fo = pub.index.str.contains("force-only")
+    ax[2].scatter(pub.pooled[~fo], pub.found[~fo], s=14, color=DBLUE, zorder=3,
+                  label="energy-trained (%d)" % (~fo).sum())
+    ax[2].scatter(pub.pooled[fo], pub.found[fo], s=14, facecolor="white",
+                  edgecolor=DBLUE, linewidth=0.9, zorder=3,
+                  label="force-only (%d)" % fo.sum())
+    p0 = PT.loc["System prior"]
+    ax[2].scatter([p0.pooled], [p0.found], s=30, color=PRIOR, marker="D", zorder=4)
+    ax[2].annotate("system prior", xy=(p0.pooled, p0.found), xytext=(-2, 7),
+                   textcoords="offset points", ha="right", fontsize=6.3,
+                   color=PRIOR)
+    ax[2].axvline(0.5, color="k", ls=":", lw=0.8)
+    print("     prior pooled %.4f found %.3f; exceeds %d of %d on pooled, "
+          "recovers fewer than %d" % (p0.pooled, p0.found,
+                                      int((pub.pooled < p0.pooled).sum()), len(pub),
+                                      int((pub.found > p0.found).sum())))
+    ax[2].set_xlabel("pooled AUROC")
+    ax[2].set_ylabel("successes per ten DFT calls")
+    ax[2].legend(loc="upper right", fontsize=6.0, frameon=False)
     tidy(ax[2]); letter(ax[2], "c")
+
+    # d: Matbench Discovery, pooled against within, 67 models and the MP prior
+    mods = MT[MT.kind == "model"]
+    tau = kendalltau(mods.pooled, mods.within).statistic
+    ax[3].scatter(mods.within, mods.pooled, s=10, color=DBLUE, zorder=3)
+    q = MT[MT.kind == "prior"].iloc[0]
+    ax[3].scatter([q.within], [q.pooled], s=30, color=PRIOR, marker="D", zorder=4)
+    ax[3].annotate("Materials Project prior", xy=(q.within, q.pooled),
+                   xytext=(6, 0), textcoords="offset points", va="center",
+                   fontsize=6.3, color=PRIOR)
+    ax[3].annotate("%d models, $w$ = %.6f\nKendall $\\tau$ = %.2f" % (
+        len(mods), mods.w.mean(), tau), xy=(0.04, 0.96), xycoords="axes fraction",
+        va="top", fontsize=6.3)
+    print("F8d  Matbench: %d models, w %.6f, tau(pooled, within) %.4f; prior "
+          "pooled %.4f within %.4f" % (len(mods), mods.w.mean(), tau, q.pooled,
+                                       q.within))
+    ax[3].set_xlabel("within-system AUROC")
+    ax[3].set_ylabel("pooled AUROC")
+    tidy(ax[3]); letter(ax[3], "d")
 
     save(fig, out, "nc8.png")
 

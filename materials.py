@@ -67,8 +67,6 @@ E_FORM = "e_form_per_atom_mp2020_corrected"       # e_form_dft
 STABILITY_THRESHOLD = 0.0
 MAX_E_FORM_ERROR = 5.0
 
-N_FOLDS = 5
-SEED = 0
 MIN_CANDIDATES = 10        # a screen needs at least this many candidates
 BUDGETS = (5, 10, 20)      # DFT relaxations affordable per system
 HEADLINE_BUDGET = 10
@@ -324,20 +322,44 @@ def load_wbm(cache):
     return df
 
 
-def system_prior(df, folds):
-    """Each fold's chemical-system prior: the stable rate of that system over
-    the other folds.  A system absent from the other folds takes the global
-    out-of-fold rate.  This is the exact analogue of the receptor prior, and it
-    never sees the labels of the fold it scores.
+MP_ENERGIES_URL = "https://ndownloader.figshare.com/files/52080797"
+MP_ENERGIES_MD5 = "7eb0c49fc169ba92783f2f6d0d19d741"
+
+
+def mp_prior(df, cache):
+    """The chemistry-free reference: each structure scored by the share of
+    Materials Project entries in its chemical system that lie on the convex hull
+    (energy above hull <= 0).  A system absent from MP takes the mean, over its
+    elements, of the stable share of MP entries containing that element; an
+    element absent from MP takes the overall MP share.  It uses no WBM label, is
+    constant within a chemical system, and so scores exactly 0.5 within one.
+
+    (An earlier version fitted the rate on the other folds of WBM itself.  Pooled
+    across folds that prior varied inside a system and was anticorrelated with
+    the label there, within-system AUROC 0.229; it is not used.)
     """
-    out = pd.Series(np.nan, index=df.index, dtype=float)
-    for f in range(folds.max() + 1):
-        tr, te = folds != f, folds == f
-        rate = df.loc[tr].groupby("chemsys").stable.mean()
-        glob_rate = float(df.loc[tr].stable.mean())
-        out.loc[te] = df.loc[te, "chemsys"].map(rate).fillna(glob_rate).to_numpy()
+    path = fetch(MP_ENERGIES_URL, os.path.join(cache, "mp-energies.csv.gz"),
+                 MP_ENERGIES_MD5)
+    mp = pd.read_csv(path)
+    mp["chemsys"] = mp.formula.map(chemsys)
+    mp["stable"] = (mp.energy_above_hull <= STABILITY_THRESHOLD).astype(float)
+    rate = mp.groupby("chemsys").stable.mean()
+    el = {}
+    for cs, st in zip(mp.chemsys, mp.stable):
+        for e in cs.split("-"):
+            el.setdefault(e, []).append(st)
+    el_rate = {e: float(np.mean(v)) for e, v in el.items()}
+    overall = float(mp.stable.mean())
+
+    def fallback(cs):
+        v = [el_rate[e] for e in cs.split("-") if e in el_rate]
+        return float(np.mean(v)) if v else overall
+
+    out = df.chemsys.map(rate)
+    n_direct = int(out.notna().sum())
+    out = out.fillna(df.chemsys.map(fallback))
     assert out.notna().all()
-    return out
+    return out, n_direct
 
 
 def main():
@@ -359,10 +381,9 @@ def main():
     print(f"     {df.chemsys.nunique()} chemical systems, "
           f"median {df.groupby('chemsys').size().median():.0f} candidates")
 
-    rng = np.random.default_rng(SEED)
-    folds = pd.Series(rng.integers(0, N_FOLDS, len(df)), index=df.index)
-    df["fold"] = folds
-    df["prior"] = system_prior(df, folds)
+    df["prior"], n_direct = mp_prior(df, a.cache)
+    print(f"MP prior: {n_direct} structures in a chemical system MP covers, "
+          f"{len(df) - n_direct} by the elemental fallback")
 
     man = model_manifest(a.cache, a.repo)
     print(f"{len(man)} active models with released predictions")
@@ -398,13 +419,10 @@ def main():
 
     # ---------------------------------------------------------------
     # Everything below evaluates on the whole WBM set, which is the set the
-    # benchmark itself reports on.  The five folds exist only so that the
-    # chemical-system prior never sees the labels of the structure it scores:
-    # each structure is scored by a prior fitted on the other four folds.
-    # Splitting the *evaluation* by fold would leave a fold's systems with too
-    # few candidates to screen (41 eligible systems a fold against 3881 on the
-    # whole set), so uncertainty comes from a cluster bootstrap over chemical
-    # systems instead, which is the unit a materials search is scoped to.
+    # benchmark itself reports on.  The chemical-system prior comes from the
+    # Materials Project, not from WBM labels, so no folds are needed;
+    # uncertainty comes from a cluster bootstrap over chemical systems, the
+    # unit a materials search is scoped to.
 
     def hull_pred(e_form_pred):
         """The benchmark's conversion, in its own float operation order."""

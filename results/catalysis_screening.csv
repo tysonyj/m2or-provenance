@@ -1,0 +1,13 @@
+model,kind,budget,found,n_screens
+Logistic,model,5,1.20561797752809,890
+Logistic,model,10,2.4168539325842695,890
+Logistic,model,20,4.606741573033708,890
+Random forest,model,5,1.1867977528089888,890
+Random forest,model,10,2.3760112359550565,890
+Random forest,model,20,4.587752808988763,890
+Gradient boosting,model,5,1.1875280898876406,890
+Gradient boosting,model,10,2.391348314606742,890
+Gradient boosting,model,20,4.505112359550561,890
+Adsorbate prior,prior,5,1.1221348314606743,890
+Adsorbate prior,prior,10,2.2452247191011234,890
+Adsorbate prior,prior,20,4.389606741573034,890

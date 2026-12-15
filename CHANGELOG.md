@@ -228,3 +228,68 @@ the factorisation leads on the pooled metric by +0.024 and trails on the
 within-user term by −0.049. A rank sweep from 5 to 100 is reported with it,
 because the rank is a free parameter and the gap between the two terms widens
 with it.
+
+## Scope changes
+
+### MovieLens removed from the manuscript; engineering and materials benchmarks added (v39)
+
+MovieLens 100K was the manuscript's out-of-chemistry example through v38. It is
+removed from the v39 manuscript, Supplementary Information and cover letter,
+because a recommender sits far from the screening decision the paper is about,
+and because public benchmarks with that decision structure exist in materials
+and catalysis, where a candidate set is screened inside one chemical or
+adsorbate--surface system. The decision was taken on that ground, before the
+replacement analyses were run. The MovieLens analysis is not withdrawn: its
+code (`nonmolecular.py`), results and this file's record of the corrected
+target-encoding error stay in the repository and its history, and nothing
+recorded above is deleted.
+
+What replaces it, and in what order it was done:
+
+1. Matbench Discovery (grouped by chemical system and by arity) and OC20-Dense
+   with systems held out of training were run first, without a written plan.
+   Neither produced a rank inversion.
+2. A written plan for a search for inversions outside molecular screening
+   (`PRESPECIFICATION_nonmolecular.md`) fixed three candidates, the rule for
+   each analysis and the criterion for calling an inversion. It was written and
+   hashed before its analyses, but its first public commit (9449484) came with
+   Amendment 1, after candidate 1 had been run. It is an analysis plan with a
+   public timestamp, not a registered protocol.
+3. Amendment 1 changed candidate 1 from pooled-fold to per-fold evaluation, for
+   the reason it records. Amendment 2 recorded candidates 2 and 3 and fixed the
+   rule for published OC20 checkpoints (every OC20 S2EF checkpoint in the
+   fairchem-core 1.10 registry). Amendment 3 (committed as 8addc25 before any
+   relaxed energy was looked at) added the ML-relaxation check.
+4. Of 37 checkpoints, 24 were scored. Eight could not be loaded because their
+   model code is no longer in fairchem-core 1.10 (CGCNN x4, DimeNet x2,
+   SpinConv x2); five ran out of the 16 GB GPU at batch size one (SCN-t4-b2-2M,
+   SCN-All+MD, eSCN-L6-M3-Lay20-All+MD, EquiformerV2-83M-2M,
+   EquiformerV2-153M-All+MD).
+
+### Materials Project prior for Matbench Discovery
+
+`materials.py` first scored the chemical-system prior by the stable rate on the
+other folds of WBM itself. Pooled across folds, that prior took several values
+inside one system and was anticorrelated with the label there (within-system
+AUROC 0.229 where 0.500 holds by construction), the same mechanism Amendment 1
+records for OC20. The prior is now the share of Materials Project entries on
+the convex hull in the structure's chemical system, with an elemental fallback,
+and uses no WBM label. The earlier version produced no reported number.
+
+### Anomaly flags for ML relaxations
+
+The first run of `gpu/anomaly_oc20dense.py` built ASE neighbour lists with
+`skin=0.0`. Covalent cutoffs then leave stretched but intact bonds (a C--H bond
+at 1.09 A against a 1.07 A cutoff) unconnected, and 2,295 of 5,527 relaxations
+were flagged as dissociated. With ASE's default skin of 0.3 A, 37 are. The first
+run was discarded before any result from it was reported as a finding; its
+numbers appear only in the session record. The anomaly analysis is secondary,
+and the primary relaxation result does not use it.
+
+### OC20 group-disjoint ratio and its name
+
+An interim summary called the OC20 group-disjoint result a compression of 4.6.
+4.6 was the mean of bootstrap ratios, not the ratio of the two point estimates,
+which is 3.9; and since the pooled gap there is larger than the within-system
+gap, the pooled metric amplifies it rather than compressing it. The manuscript
+reports the point ratio and calls it amplification.

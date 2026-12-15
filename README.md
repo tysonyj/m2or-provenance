@@ -536,53 +536,42 @@ which has one; each was checked against its proceedings or archive page. Four
 entries print a fuller page range than Crossref's record, which carries only
 the first page for those JSTOR deposits.
 
-### Benchmarks from other fields
+### Benchmarks beyond molecular screening
 
-`nonmolecular.py` asks the paper's question outside chemistry, on two public
-benchmarks that this repository does not redistribute (both are downloaded on
-first run):
+The paper asks its question on three public benchmarks outside molecular
+screening, none redistributed here (each script downloads and checks its data):
 
-- **MovieLens 100K** — a group is a user, and the task scored is the
-  retrospective ranking of that user's own held-out films, not a
-  recommendation drawn from the catalogue. 943 users give `w = 0.0018`, within
-  a factor of two of BindingDB's. A user prior that uses no item information
-  reaches a pooled AUROC of 0.680 while scoring exactly 0.500 within a user,
-  and returns 2.88 liked items in a top five against item popularity's 3.85.
-  A rank-20 truncated-SVD matrix factorisation then leads item popularity on
-  the pooled metric by +0.024 (interval +0.016 to +0.032, ahead in all five
-  splits) and trails it on the within-user term by −0.049 (−0.052 to −0.045,
-  behind in all five): the two terms order the same pair of models oppositely.
-  Over ranks 5 to 100 the within-user term places the factorisation behind
-  popularity at every rank in every split, while the mean pooled gap is
-  positive at four of the five ranks
-  (`results/nonmolecular_movielens_rank_sweep.csv`).
+- **OC20-Dense** (`catalysis.py`, `catalysis_pretrained.py`,
+  `catalysis_relaxed.py`; GPU scripts under `gpu/`) — a group is an
+  adsorbate--surface system, 65,073 configurations in 973 systems, `w = 0.0010`.
+  With systems held out, logistic regression leads an adsorbate prior by 0.091
+  pooled but 0.023 within a system (the pooled metric amplifies the gap 3.9-fold).
+  With systems seen, a system prior (0.800 pooled, 0.500 within) leads all 24
+  published OC20 checkpoints that ran on the pooled metric and recovers fewer
+  successes per ten DFT calls than 23, every inversion resolved. On a
+  prespecified sample of 80 systems, ML relaxation with GemNet-OC and
+  EquiformerV2 raises the within-system AUROC by 0.326 and 0.357 and the pooled
+  AUROC by 0.050 and 0.053; the within-minus-pooled difference excludes zero
+  for both.
+- **Matbench Discovery** (`materials.py`) — a group is a chemical system,
+  256,963 structures in 75,480 systems, `w = 0.000026`; over 67 published models
+  the pooled and within-system orderings agree (Kendall's tau 0.94), and a
+  Materials Project prior ranks last.
+- **UCI heart disease** (`nonmolecular.py`) — four collecting sites,
+  `w = 0.237`; the orderings agree.
+- **NASA C-MAPSS and UCI SECOM** (`nonmol_search.py`) — the two further
+  candidates of the written analysis plan; one negligible inversion and none.
 
-  No target encoding is used anywhere in this analysis. The prior and
-  popularity apply a training-row rate to the *test* rows, and the
-  factorisation decomposes the training labels only, so no row's own label can
-  enter its own score. An earlier draft used a gradient booster whose features
-  were per-user and per-item label means computed over training rows including
-  each row's own label; that self-inclusion inflated its fitted performance and
-  its result has been withdrawn. `CHANGELOG.md` records the change.
-- **UCI heart disease** — a group is one of four collecting sites, whose
-  prevalence runs from 0.36 to 0.94. Four groups give `w = 0.237` and the two
-  orderings agree, gradient boosting leading both terms; the site prior still
-  reaches 0.736 pooled while being exactly chance within a site.
-
-The decomposition is the same function used for the molecular panels, and it
-asserts on every call that a group-constant score gives a within-group AUROC of
-exactly 0.500 and that the identity closes to floating-point precision. Outputs
-are `results/nonmolecular_decomposition.csv`,
-`results/nonmolecular_movielens_topk.csv`,
-`results/nonmolecular_movielens_rank_sweep.csv`,
-`results/nonmolecular_movielens_sweep_raw.csv` and
-`results/nonmolecular_paired.csv`.
-
-Neither data set is redistributed here. MovieLens 100K is distributed by
-GroupLens Research at the University of Minnesota; its terms permit research
-use, require that publications acknowledge the data set (Harper & Konstan 2015,
-`10.1145/2827872`) and do not permit redistribution without separate
-permission, so only the derived tables above appear in this repository. The
-Heart Disease data set is UCI Machine Learning Repository entry 45
-(`10.24432/C52P4X`), contributed by Janosi, Steinbrunn, Pfisterer and Detrano,
-under the Creative Commons Attribution 4.0 International licence.
+The analysis plan and its three amendments are
+`PRESPECIFICATION_nonmolecular*.md`; `CHANGELOG.md` records what was run when.
+`si_nonmolecular.py` writes the Supplementary Information tables from the
+released results. MovieLens 100K was the out-of-chemistry example through v38;
+it is no longer in the manuscript, but `nonmolecular.py` still runs it and its
+tables stay in `results/` (see `CHANGELOG.md`). MovieLens 100K is distributed by
+GroupLens Research (Harper & Konstan 2015, `10.1145/2827872`) and is not
+redistributed here. The Heart Disease data set is UCI Machine Learning
+Repository entry 45 (`10.24432/C52P4X`), contributed by Janosi, Steinbrunn,
+Pfisterer and Detrano, under the Creative Commons Attribution 4.0 International
+licence. OC20-Dense is CC BY 4.0 (FAIR Chemistry); the Matbench Discovery data
+and predictions come from their figshare records; C-MAPSS is mirrored on Zenodo
+(record 23424958); SECOM is UCI `10.24432/C54305`.

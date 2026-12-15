@@ -1,0 +1,6 @@
+{
+ "n_relaxations": 65073,
+ "n_systems": 973,
+ "n_adsorbates": 74,
+ "success_tol_eV": 0.1
+}
