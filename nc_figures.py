@@ -186,9 +186,10 @@ def fig1(res, out):
     """The identity, the weight it turns on, and the weight across panels."""
     W = pd.read_csv(os.path.join(res, "within_receptor.csv"))
     M = W[W.task.isin(["T1", "T2", "T3"]) & W.model.notna()].copy()
-    # A fold with no receptor carrying both classes has no within-receptor term
-    # to check the identity against; those folds are counted in the caption
-    # rather than silently averaged in.
+    # A fold where every comparable pair falls inside one receptor (w = 1) has
+    # no between-receptor term to check the identity against, and one where
+    # none does (w = 0) has no within term; those rows are counted in the
+    # caption rather than silently averaged in.
     n_all = len(M)
     M = M[(M.pairs_within + M.pairs_between > 0)
           & M.auc_within.notna() & M.auc_between.notna()].copy()
@@ -1018,8 +1019,8 @@ def fig8(res, out):
     ax[0].annotate("system prior", xy=(pr.pooled, pr.found), xytext=(0, 6),
                    textcoords="offset points", ha="center", fontsize=6.3,
                    color=PRIOR)
-    ax[0].annotate("single-point, both models", xy=(sp.pooled, sp.found),
-                   xytext=(7, -2), textcoords="offset points", ha="left",
+    ax[0].annotate("single-point\n(the two nearly coincide)", xy=(sp.pooled, sp.found),
+                   xytext=(8, -4), textcoords="offset points", ha="left",
                    va="center", fontsize=6.3, color="#555555")
     ax[0].annotate("open: single-point\nfilled: relaxed", xy=(0.97, 0.55),
                    xycoords="axes fraction", va="top", ha="right", fontsize=6.0,
@@ -1049,7 +1050,7 @@ def fig8(res, out):
         r = RB[(RB.a == m + " relaxed") & (RB.b == m + " single-point")].iloc[0]
         ax[1].annotate("$D$ = %+.2f\n[%+.2f, %+.2f]" % (
             r.D_within_minus_pooled, r.D_lo, r.D_hi), xy=(i, 0.45),
-            ha="center", fontsize=6.0)
+            ha="center", fontsize=7.0)
         print("     %-10s D = %+.4f [%+.4f, %+.4f]" % (
             m, r.D_within_minus_pooled, r.D_lo, r.D_hi))
     ax[1].axhline(0, color="k", lw=0.7)

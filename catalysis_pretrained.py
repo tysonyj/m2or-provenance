@@ -142,11 +142,16 @@ def main():
         for (i, j), (dp, df_) in acc.items():
             dp, df_ = np.array(dp), np.array(df_)
             lp, hp = np.percentile(dp, [2.5, 97.5]); lf, hf = np.percentile(df_, [2.5, 97.5])
-            ok = lp * hp > 0 and lf * hf > 0 and np.sign(dp.mean()) != np.sign(df_.mean())
-            rows.append(dict(a=i, b=j, d_pooled=dp.mean(), pooled_lo=lp, pooled_hi=hp,
-                             d_found=df_.mean(), found_lo=lf, found_hi=hf, resolved=ok))
-            print(f"  {i} vs {j}: pooled {dp.mean():+.4f} [{lp:+.4f}, {hp:+.4f}], "
-                  f"pos/10 {df_.mean():+.3f} [{lf:+.3f}, {hf:+.3f}]  "
+            # the difference is the one between the point estimates; the
+            # bootstrap gives its interval, and its mean is kept beside it
+            pp = float(T.loc[i, "pooled"] - T.loc[j, "pooled"])
+            pf = float(T.loc[i, "found"] - T.loc[j, "found"])
+            ok = lp * hp > 0 and lf * hf > 0 and np.sign(pp) != np.sign(pf)
+            rows.append(dict(a=i, b=j, d_pooled=pp, pooled_lo=lp, pooled_hi=hp,
+                             d_found=pf, found_lo=lf, found_hi=hf, resolved=ok,
+                             boot_mean_pooled=dp.mean(), boot_mean_found=df_.mean()))
+            print(f"  {i} vs {j}: pooled {pp:+.4f} [{lp:+.4f}, {hp:+.4f}], "
+                  f"pos/10 {pf:+.3f} [{lf:+.3f}, {hf:+.3f}]  "
                   f"{'RESOLVED' if ok else 'near-tie'}")
     pd.DataFrame(rows).to_csv(os.path.join(a.out, "catalysis_pretrained_inversions.csv"),
                               index=False)

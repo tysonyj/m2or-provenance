@@ -216,9 +216,56 @@ def main():
                     f"{'resolved' if r.resolved else 'not resolved'}"
                     for _, r in NI.iterrows())
     w(r"\caption{\textbf{NASA C-MAPSS and UCI SECOM}, per-fold evaluation. "
-      r"Every pair ordered oppositely: " + inv + r". The one resolved inversion "
-      r"is too small to change a decision.}")
+      r"Every pair ordered oppositely by the two point estimates: " + inv +
+      r". Differences are between the point estimates, with intervals from 1000 "
+      r"cluster-bootstrap resamples of groups; on SECOM, where a fold holds "
+      r"about two eligible screens, the bootstrap mean of the screening "
+      r"difference has the opposite sign to the point estimate, which is why "
+      r"that pair is not resolved. The one resolved inversion, on C-MAPSS, is a "
+      r"pooled difference of 0.0005 between two learners whose screening "
+      r"difference is 0.011 successes per ten; whether a difference that size "
+      r"matters is a question about the application, not about the test.}")
     w(r"\label{tab:si-engineering}\end{table}")
+    # ---------------- audits
+    E = R("audit_exact_ties.csv")
+    B = R("audit_bootstrap_seeds.csv")
+    nseed = B.seed.nunique()
+    per = B.groupby("model")[["inverts", "resolved", "resolved_bonferroni"]].sum()
+    n_inv = int(B[B.seed == B.seed.min()].inverts.sum())
+    always = int((per.resolved == nseed).sum())
+    always_b = int((per.resolved_bonferroni == nseed).sum())
+    mc, ex = float(E.monte_carlo.mean()), float(E.exact.mean())
+    n_tr = int(PT[PT.kind == "published"].found.gt(mc).sum())
+    n_tr_ex = int(PT[PT.kind == "published"].found.gt(ex).sum())
+    w(r"\subsection{Two audits of the OC20 verdicts}")
+    w(r"\paragraph{The random tie-break.} The screening measures rank a group's "
+      r"candidates and break ties at random, averaging 20 draws. For a predictor "
+      r"constant inside a group, which every prior in this paper is, the "
+      r"expectation of that draw is available in closed form: a group of $n$ "
+      r"candidates with $p$ positives contributes $k p / n$ positives in a budget "
+      r"of $k = \min(10, n)$. Replacing the simulated value with the exact one "
+      r"moves the OC20 system prior's successes per ten from %s to %s (per fold, "
+      r"between $%+.3f$ and $%+.3f$), and changes no verdict: the prior trails %d "
+      r"of the published checkpoints with the simulated value and %d with the "
+      r"exact one, and leads all %d on pooled AUROC either way "
+      r"(\pth{audit_exact_ties.csv}). The main text keeps the simulated value, "
+      r"because every other predictor needs one and the two have to be computed "
+      r"alike."
+      % (f(mc, 4), f(ex, 4), E.difference.min(), E.difference.max(),
+         n_tr, n_tr_ex, len(PT[PT.kind == "published"])))
+    w(r"\paragraph{The bootstrap seed, and multiplicity.} Every interval in this "
+      r"paper is an individual one. Two questions follow: whether the verdicts "
+      r"depend on the one seed that drew the resamples, and whether they survive "
+      r"an adjustment for the size of the family. Repeating the "
+      r"published-checkpoint comparison under %d seeds (%d resamples each) gives "
+      r"the same %d inversions every time, all resolved under all %d seeds. "
+      r"Adjusting each interval to a Bonferroni level over the family of %d "
+      r"comparisons, by a normal approximation to the bootstrap distribution "
+      r"(the adjusted tails lie beyond what %d resamples resolve as percentiles), "
+      r"leaves %d of the %d resolved under every seed "
+      r"(\pth{audit_bootstrap_seeds.csv}). The one checkpoint that never "
+      r"inverts, SchNet-200k, never resolves either, as it should not."
+      % (nseed, 500, n_inv, nseed, len(per), 500, always_b, n_inv))
     open(a.out, "w").write("\n".join(out) + "\n")
     print(f"wrote {a.out}")
 

@@ -231,16 +231,25 @@ def analyse(name, D, feats, coarse, out_dir):
                 dp, dfd = np.array(dp), np.array(dfd)
                 lp, hp = np.nanpercentile(dp, [2.5, 97.5])
                 lf, hf = np.nanpercentile(dfd, [2.5, 97.5])
+                # the difference is the one between the point estimates, which
+                # is what selected the pair; the bootstrap gives its interval,
+                # and its mean is kept beside it.  Where a screen has very few
+                # eligible candidates the two can differ in sign, and the
+                # released table shows both.
+                pp = float(T.loc[a, "pooled"] - T.loc[b, "pooled"])
+                pf = float(T.loc[a, "found"] - T.loc[b, "found"])
                 resolved = (lp * hp > 0) and (lf * hf > 0) and \
-                    np.sign(np.nanmean(dp)) != np.sign(np.nanmean(dfd))
-                print(f"    {a} vs {b}: pooled {np.nanmean(dp):+.4f} "
-                      f"[{lp:+.4f}, {hp:+.4f}], pos/10 {np.nanmean(dfd):+.3f} "
+                    np.sign(pp) != np.sign(pf)
+                print(f"    {a} vs {b}: pooled {pp:+.4f} "
+                      f"[{lp:+.4f}, {hp:+.4f}], pos/10 {pf:+.3f} "
                       f"[{lf:+.3f}, {hf:+.3f}]  "
                       f"{'RESOLVED' if resolved else 'near-tie, not an inversion'}")
                 boots.append(dict(candidate=name, split=split, a=a, b=b,
-                                  d_pooled=float(np.nanmean(dp)), pooled_lo=lp,
-                                  pooled_hi=hp, d_found=float(np.nanmean(dfd)),
-                                  found_lo=lf, found_hi=hf, resolved=bool(resolved)))
+                                  d_pooled=pp, pooled_lo=lp,
+                                  pooled_hi=hp, d_found=pf,
+                                  found_lo=lf, found_hi=hf, resolved=bool(resolved),
+                                  boot_mean_pooled=float(np.nanmean(dp)),
+                                  boot_mean_found=float(np.nanmean(dfd))))
         T.insert(0, "split", split)
         T.insert(0, "candidate", name)
         results[split] = (T, boots)
