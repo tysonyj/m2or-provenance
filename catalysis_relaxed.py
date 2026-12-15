@@ -144,6 +144,12 @@ def main():
         for q in ("pooled", "within", "found"):
             v = np.array(d[q]); lo, hi = np.percentile(v, [2.5, 97.5])
             row.update({f"d_{q}": T.loc[i, q] - T.loc[j, q], f"{q}_lo": lo, f"{q}_hi": hi})
+        if j.endswith("single-point"):
+            dd = np.array(d["within"]) - np.array(d["pooled"])
+            lo, hi = np.percentile(dd, [2.5, 97.5])
+            row.update(D_within_minus_pooled=row["d_within"] - row["d_pooled"],
+                       D_lo=lo, D_hi=hi,
+                       ratio_point=row["d_within"] / row["d_pooled"])
         if i == "System prior":
             dp, df_ = row["d_pooled"], row["d_found"]
             ex_p = row["pooled_lo"] * row["pooled_hi"] > 0
@@ -160,7 +166,52 @@ def main():
               f"[{row['within_lo']:+.4f}, {row['within_hi']:+.4f}], pos/10 "
               f"{row['d_found']:+.3f} [{row['found_lo']:+.3f}, {row['found_hi']:+.3f}]  "
               f"{row['verdict']}")
+        if "D_lo" in row:
+            print(f"      D = dWithin - dPooled {row['D_within_minus_pooled']:+.4f} "
+                  f"[{row['D_lo']:+.4f}, {row['D_hi']:+.4f}]; point ratio "
+                  f"{row['ratio_point']:.1f} (denominator interval includes zero: "
+                  f"{row['pooled_lo'] * row['pooled_hi'] <= 0})")
     pd.DataFrame(rows).to_csv(os.path.join(a.out, "catalysis_relaxed_boot.csv"), index=False)
+
+    # AdsorbML-style system-level metrics on whole systems (no folds: the
+    # published checkpoints were not trained here).  The system prior is constant
+    # within a system in expectation, so it is scored as a random order.
+    E = D.energy.to_numpy(); emin = D.e_min.to_numpy()
+    rng = np.random.default_rng(7)
+    sub = [k for k in S if k != "System prior"]
+    KS = (1, 5, 10)
+    per = {k: {kk: [] for kk in KS} for k in sub + ["Random within system"]}
+    reg = {k: {kk: [] for kk in KS} for k in per}
+    for u in uniq:
+        ii = idx[g[idx] == u]
+        for k in per:
+            vals_s, vals_r = {kk: [] for kk in KS}, {kk: [] for kk in KS}
+            for t in range(200):
+                tie = rng.random(len(ii))
+                sc = np.zeros(len(ii)) if k == "Random within system" else S[k][ii]
+                order = np.lexsort((tie, -sc))
+                for kk in KS:
+                    top = ii[order[:kk]]
+                    vals_s[kk].append(y[top].max())
+                    vals_r[kk].append(E[top].min() - emin[top[0]])
+                if k != "Random within system" and len(np.unique(S[k][ii])) == len(ii):
+                    break
+            for kk in KS:
+                per[k][kk].append(np.mean(vals_s[kk])); reg[k][kk].append(np.mean(vals_r[kk]))
+    out = []
+    for k in per:
+        for kk in KS:
+            sa, ra = np.array(per[k][kk]), np.array(reg[k][kk])
+            bs = [rb.integers(0, len(sa), len(sa)) for _ in range(N_BOOT)]
+            s_ci = np.percentile([sa[b].mean() for b in bs], [2.5, 97.5])
+            r_ci = np.percentile([ra[b].mean() for b in bs], [2.5, 97.5])
+            out.append(dict(predictor=k, k=kk, success_at_k=sa.mean(), s_lo=s_ci[0],
+                            s_hi=s_ci[1], regret_eV=ra.mean(), r_lo=r_ci[0], r_hi=r_ci[1]))
+    O = pd.DataFrame(out)
+    O.to_csv(os.path.join(a.out, "catalysis_relaxed_success_at_k.csv"), index=False)
+    print("\nSuccess@k (share of systems whose top k holds a placement within 0.1 eV of the "
+          "DFT minimum) and energy regret (eV above the minimum, best of top k):")
+    print(O.to_string(index=False, float_format=lambda x: f"{x:.3f}"))
 
 
 if __name__ == "__main__":
