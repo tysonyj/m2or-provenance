@@ -293,3 +293,47 @@ An interim summary called the OC20 group-disjoint result a compression of 4.6.
 which is 3.9; and since the pooled gap there is larger than the within-system
 gap, the pooled metric amplifies it rather than compressing it. The manuscript
 reports the point ratio and calls it amplification.
+
+## v42 (2026-12-16)
+
+Wording and audit corrections before submission; no new data, no retrained
+model, no further GPU computation.
+
+- The SchNet-S2EF-OC20-200k checkpoint is described as *nearly* group-constant
+  rather than group-constant: its energy takes one value for 969 of the 973
+  systems, not for all of them, and its failure to invert is reported as
+  consistent with carrying almost no within-system information rather than as
+  caused by it. The paragraph moved from the audit subsection to the
+  published-checkpoint subsection, where its table is.
+- The 0.1 eV success label is stated to come from the DFT reference relaxations
+  released with OC20-Dense, which are input here and are not recomputed, so the
+  energy-perturbation check cannot move it; those twenty draws are described as
+  an empirical sensitivity check.
+- The paired bootstrap is justified by its construction (both members evaluated
+  on the same resampling indices) rather than by the claim that a paired
+  interval is narrower in general; the narrower intervals are reported as a
+  property of these comparisons.
+- Table S19 (Success@k) now states that it ranks all of a system's
+  configurations together rather than one fold at a time, and that the three
+  classical-learner rows are rankings of out-of-fold scores from five different
+  fits, reported for context rather than as a like-for-like comparison with the
+  relaxed checkpoints.
+- A rerun of `nonmol_search.py` reproduces every released value except the two
+  C-MAPSS logistic-regression rows, which move by up to 6.3e-05 in AUROC and
+  2.8e-04 in successes per ten. That fit is ill-conditioned on these correlated
+  sensor channels: it takes 895 L-BFGS iterations, and permuting the rows of
+  the same data moves its coefficients by 1.6, so the solver's summation order
+  is enough to move its last digits. The drift is below the precision printed
+  in Table S18, changes no printed figure and no verdict, and no reported
+  C-MAPSS inversion involves that predictor. Recorded in
+  `results/audit_rerun_drift.csv`; the determinism check in
+  `audit_randomness.py` now recognises this one case by name and fails on any
+  other drift. The earlier claim that all three reruns reproduce their tables
+  value for value is corrected accordingly.
+- `w` is now reported separately for all 973 OC20-Dense systems (0.0010) and
+  for the 80-system relaxation subset (0.0124).
+- The SI states that Precision@5 also reorders under the two aggregations (the
+  random forest and logistic regression swap below an unchanged leader), not
+  only the two enrichment columns.
+- The T3 receptor-prior fold-averaging residual (0.0441) is distinguished from
+  the +0.044 pooled lead on the certified subset, which shares its digits.
