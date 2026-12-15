@@ -337,3 +337,30 @@ model, no further GPU computation.
   only the two enrichment columns.
 - The T3 receptor-prior fold-averaging residual (0.0441) is distinguished from
   the +0.044 pooled lead on the certified subset, which shares its digits.
+
+## v43 (2026-12-16)
+
+Plain-language pass over the manuscript, at the author's request. No number,
+claim, citation or figure changed; the audits and the cross-check pass
+unchanged.
+
+- The abstract and the introduction were rewritten in plainer English:
+  nominalisations unpacked into verbs ("predictive discrimination can diverge
+  from screening utility" becomes "ranking well overall is not screening
+  well"), "within- and between-group discrimination" spelled out as what each
+  comparison actually is, "executable public checkpoints" as "public
+  checkpoints we could run", "strong rank concordance despite negligible
+  within-group weight" as "rank almost alike despite almost no within-group
+  weight".
+- The same pass was applied through the Results and the Discussion.
+- Plain wording costs words, so to stay inside the 5,000-word main text two
+  passages whose full derivations are already in the SI were reduced to
+  pointers: the exact-Wilcoxon floor and the primary/secondary reporting
+  convention for the nested check (now in SI Section on repeat-level
+  reporting, with the two $t$ values added there), and the algebra of
+  $w \approx 1/K$ (now in the SI subsection on when that approximation holds,
+  with the two concentration directions added there). The label-noise theory
+  sentence in the Discussion was likewise shortened to its claim, the theory
+  itself being in the SI already.
+- Main text 4,995 words, abstract 150.
+
