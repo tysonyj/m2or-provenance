@@ -98,6 +98,36 @@ def main():
          int(PI.index.isin(en.index).sum()),
          int(PI.loc[PI.index.isin(en.index)].resolved.sum())))
     w(r"\label{tab:si-oc20-published}\end{table}")
+    # ---------------- the degenerate checkpoint
+    try:
+        DG = R("audit_checkpoint_degeneracy.csv").set_index("model")
+    except FileNotFoundError:
+        DG = None
+    if DG is not None:
+        worst = DG.distinct.idxmin()
+        row = DG.loc[worst]
+        rest = DG.drop(index=worst)
+        w(r"\paragraph{One checkpoint has almost no within-system signal.} "
+          r"%s returns %d distinct energies over the \num{65073} configurations, "
+          r"and %.1f per cent of configurations share their energy with another "
+          r"of the same system; its energy takes a single value for %s of the 973 "
+          r"systems and more than one for the remaining four. It is therefore "
+          r"\emph{nearly} group-constant in the sense of the identity: its "
+          r"within-system AUROC is %s, its screen is close to a random draw within "
+          r"a system, and it recovers %s successes per ten against the system "
+          r"prior's %s. It is the one checkpoint of the 24 that does not invert, "
+          r"which is consistent with its carrying almost no within-system "
+          r"information to invert with. Every other checkpoint returns at least %s "
+          r"distinct energies, with at most %.2f per cent of configurations tied "
+          r"inside a system (\pth{audit_checkpoint_degeneracy.csv})."
+          % (short(worst), int(row.distinct), 100 * row.tied_frac, "969",
+             f(float(PT.loc[worst, "within"]), 4),
+             f(float(PT.loc[worst, "found"]), 3),
+             f(float(PT.loc["System prior", "found"]), 3),
+             f"{int(rest.distinct.min()):,}".replace(",", "{,}"),
+             100 * rest.tied_frac.max()))
+
+
 
     # ---------------- relaxation
     RS = R("catalysis_relaxed_summary.csv").set_index(
@@ -153,7 +183,15 @@ def main():
       r"regret is the energy above that minimum of the best of the $k$. This uses "
       r"the DFT relaxation of each configuration; AdsorbML's success rate instead "
       r"runs a DFT single point on the ML-relaxed structure, which we did not. "
-      r"The system prior is constant within a system and is scored as a random "
+      r"Unlike every other quantity in this section, Success@$k$ ranks all of a "
+      r"system's configurations together rather than one fold at a time. For the "
+      r"three classical learners that is a ranking of out-of-fold scores: each "
+      r"configuration carries the score of the model fitted without its own fold, "
+      r"so none is ranked by a model that saw it, but one system's configurations "
+      r"are scored by five different fits and are not strictly commensurable; "
+      r"their rows are context rather than a like-for-like comparison with the "
+      r"relaxed checkpoints, whose scores come from one model throughout. The "
+      r"system prior is constant within a system and is scored as a random "
       r"order.}")
     w(r"\label{tab:si-relax-sk}\end{table}")
     an = AN.groupby("model")[["dissociated", "desorbed", "surface_changed",
@@ -226,34 +264,6 @@ def main():
       r"difference is 0.011 successes per ten; whether a difference that size "
       r"matters is a question about the application, not about the test.}")
     w(r"\label{tab:si-engineering}\end{table}")
-    # ---------------- the degenerate checkpoint
-    try:
-        DG = R("audit_checkpoint_degeneracy.csv").set_index("model")
-    except FileNotFoundError:
-        DG = None
-    if DG is not None:
-        worst = DG.distinct.idxmin()
-        row = DG.loc[worst]
-        rest = DG.drop(index=worst)
-        w(r"\paragraph{One checkpoint has no within-system signal.} "
-          r"%s returns %d distinct energies over the \num{65073} configurations, "
-          r"and %.1f per cent of configurations share their energy with another "
-          r"of the same system; its energy is a single value for %s of the 973 "
-          r"systems. It is therefore group-constant in the sense of the identity: "
-          r"its within-system AUROC is %s, its screen is the random tie-break, and "
-          r"it recovers %s successes per ten against the system prior's %s. It is "
-          r"the one checkpoint of the 24 that does not invert, and it does not "
-          r"because it carries no within-system information to invert with. Every "
-          r"other checkpoint returns at least %s distinct energies, with at most "
-          r"%.2f per cent of configurations tied inside a system "
-          r"(\pth{audit_checkpoint_degeneracy.csv})."
-          % (short(worst), int(row.distinct), 100 * row.tied_frac, "969",
-             f(float(PT.loc[worst, "within"]), 4),
-             f(float(PT.loc[worst, "found"]), 3),
-             f(float(PT.loc["System prior", "found"]), 3),
-             f"{int(rest.distinct.min()):,}".replace(",", "{,}"),
-             100 * rest.tied_frac.max()))
-
     # ---------------- audits
     E = R("audit_exact_ties.csv")
     B = R("audit_bootstrap_seeds.csv")
@@ -315,20 +325,27 @@ def main():
           r"value. Redrawing the tie-break stream six times moves the successes "
           r"per ten by at most %s for the system prior and %s for any learner, and "
           r"leaves the count of checkpoints the prior trails at %d. Paired "
-          r"comparisons share their resamples, so a paired interval is narrower "
-          r"than the two marginal intervals combined. The energies themselves are "
+          r"comparisons are formed on the same resampling indices, both members "
+          r"evaluated on each resample before the difference is taken, which is "
+          r"what the released code does and what the audit verifies; on these "
+          r"data the resulting intervals come out narrower than the two marginal "
+          r"intervals combined, which is a property of these comparisons and not "
+          r"a general one. The energies themselves are "
           r"not drawn: inference uses no random number, but the order of a "
           r"batch's summations depends on how configurations fall into batches, "
           r"and the released runs used batch sizes from 16 down to 1 where memory "
           r"forced the halving. Rescoring one checkpoint at batch 1 and at batch 7 "
           r"moved its energies by at most $8.6\times10^{-5}$~eV --- three orders "
-          r"below the 0.1~eV tolerance that fixes the success label, which is "
-          r"therefore untouched --- while reordering configurations inside some "
-          r"systems whose energies are degenerate at that scale. Perturbing every "
-          r"released energy of every checkpoint by $\pm10^{-4}$~eV, twenty times, "
-          r"moves no pooled AUROC by more than %s and no successes per ten by more "
-          r"than %s, and the same %d checkpoints recover more than the system "
-          r"prior in every draw "
+          r"below the 0.1~eV tolerance of the success label --- while reordering "
+          r"configurations inside some systems whose energies are degenerate at "
+          r"that scale. The label itself cannot move: it is fixed by the "
+          r"independent DFT reference relaxations released with OC20-Dense, which "
+          r"are input here and are not recomputed by any model. As an empirical "
+          r"sensitivity check, perturbing every released energy of every "
+          r"checkpoint by $\pm10^{-4}$~eV, in twenty draws, moves no pooled AUROC "
+          r"by more than %s and no successes per ten by more than %s, and the "
+          r"same %d checkpoints recover more than the system prior in every one "
+          r"of those draws "
           r"(\pth{audit_tiebreak_streams.csv}, \pth{audit_energy_noise.csv})."
           % (f(float(sp.loc["System prior", "range"]), 4),
              f(float(sp.drop(index="System prior")["range"].max()), 4),
