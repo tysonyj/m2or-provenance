@@ -120,9 +120,9 @@ def shrink_to_fit(ann, ax, x0, x1, floor=5.2):
         ann.set_fontsize(ann.get_fontsize() - 0.2)
 
 
-def save(fig, out, name):
+def save(fig, out, name, bbox="tight"):
     place_letters(fig)
-    fig.savefig(os.path.join(out, name), dpi=400, bbox_inches="tight")
+    fig.savefig(os.path.join(out, name), dpi=400, bbox_inches=bbox)
     plt.close(fig)
 
 
@@ -196,10 +196,25 @@ def fig1(res, out):
     print("\nF1   %d of %d fold-model rows have both terms defined"
           % (len(M), n_all))
 
-    fig = plt.figure(figsize=(FIGW, 2.45))
-    gs = fig.add_gridspec(1, 3, wspace=0.52, left=0.075, right=0.985,
-                          top=0.88, bottom=0.21)
-    ax = [fig.add_subplot(gs[0, i]) for i in range(3)]
+    # Panels a and b are a schematic, drawn as vector art in scheme.svg and
+    # rendered to scheme.png by make_scheme.py; every number it prints is
+    # computed there from the same three groups a reader can count.  It is
+    # placed as an image so that the whole of Figure 1 stays one file.
+    sch = plt.imread(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                  "scheme.png"))
+    SCH_H = 136.0 / 72.0                       # inches, scheme.svg's height
+    DATA_H = 2.45                              # inches, the data row as before
+    H = SCH_H + DATA_H
+    fig = plt.figure(figsize=(FIGW, H))
+    top = fig.add_gridspec(1, 1, left=0.0, right=1.0,
+                           top=1.0, bottom=1.0 - SCH_H / H)
+    S = fig.add_subplot(top[0, 0])
+    S.imshow(sch, interpolation="antialiased")
+    S.set_axis_off()
+    # the data row keeps the margins it had when it was a figure of its own
+    bot = fig.add_gridspec(1, 3, wspace=0.52, left=0.075, right=0.972,
+                           top=0.88 * DATA_H / H, bottom=0.21 * DATA_H / H)
+    ax = [fig.add_subplot(bot[0, i]) for i in range(3)]
 
     # a: the two kinds of pair, drawn to scale on T1, with the left edge of
     # the bar magnified so that a 0.33% sliver is visible at all. Two stacked
@@ -258,7 +273,7 @@ def fig1(res, out):
                        va="center", fontsize=7.4, color="#8a2b19", zorder=5)
     shrink_to_fit(t_bot, A, lo + 0.02, 0.98)
     A.set_xlabel("pairs of an M2OR T1 test fold", labelpad=2)
-    letter(A, "a")
+    letter(A, "c")
 
     # b: the weight on every panel in the paper, ours and those built by other
     # groups. This is the figure's claim: a reader cannot tell from a published
@@ -298,7 +313,7 @@ def fig1(res, out):
                  loc="lower right", bbox_to_anchor=(1.06, 0.0), fontsize=5.8, frameon=False,
                  handlelength=1.0, handleheight=0.8, borderpad=0.1,
                  labelspacing=0.22)
-    tidy(ax[1]); letter(ax[1], "b")
+    tidy(ax[1]); letter(ax[1], "d")
 
     # c: what that costs on the primary task -- the pooled metric against what a
     # per-target screen recovers, the one panel of this paper's own benchmark
@@ -312,9 +327,9 @@ def fig1(res, out):
               % (m, pooled[m], h[m]))
     ax[2].set_xlabel("pooled AUROC")
     ax[2].set_ylabel("actives per ten assays")
-    tidy(ax[2]); fit_texts(ax[2]); letter(ax[2], "c")
+    tidy(ax[2]); fit_texts(ax[2]); letter(ax[2], "e")
 
-    save(fig, out, "nc1.png")
+    save(fig, out, "nc1.png", bbox=None)
 
 
 # ------------------------------------------------------------------- figure 2

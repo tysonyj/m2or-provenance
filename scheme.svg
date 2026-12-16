@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="510.5pt" height="136.0pt" viewBox="0 0 510.5 136.0">
+<rect width="510.5" height="136.0" fill="#ffffff"/>
+<g font-family="DejaVu Sans, Verdana, sans-serif">
+<text xml:space="preserve" x="33.30" y="11.50" font-size="10" fill="#000000" text-anchor="start" font-style="normal" font-weight="bold">a</text>
+<text xml:space="preserve" x="47.00" y="36.70" font-size="8.4" fill="#1a1a1a" text-anchor="start" font-style="normal" font-weight="normal"><tspan font-style="italic">g</tspan><tspan font-size="5.4" dy="1.6">1</tspan></text>
+<circle cx="64.00" cy="34.00" r="4.0" fill="#1f4e79"/>
+<circle cx="86.00" cy="34.00" r="4.0" fill="#1f4e79"/>
+<circle cx="108.00" cy="34.00" r="4.0" fill="#ffffff" stroke="#9aa3ab" stroke-width="1.1"/>
+<circle cx="130.00" cy="34.00" r="4.0" fill="#ffffff" stroke="#9aa3ab" stroke-width="1.1"/>
+<circle cx="152.00" cy="34.00" r="4.0" fill="#ffffff" stroke="#9aa3ab" stroke-width="1.1"/>
+<text xml:space="preserve" x="183.00" y="36.60" font-size="7.4" fill="#6f6f6f" text-anchor="start" font-style="normal" font-weight="normal">2 &#215; 3</text>
+<text xml:space="preserve" x="47.00" y="70.70" font-size="8.4" fill="#1a1a1a" text-anchor="start" font-style="normal" font-weight="normal"><tspan font-style="italic">g</tspan><tspan font-size="5.4" dy="1.6">2</tspan></text>
+<circle cx="64.00" cy="68.00" r="4.0" fill="#1f4e79"/>
+<circle cx="86.00" cy="68.00" r="4.0" fill="#ffffff" stroke="#9aa3ab" stroke-width="1.1"/>
+<circle cx="108.00" cy="68.00" r="4.0" fill="#ffffff" stroke="#9aa3ab" stroke-width="1.1"/>
+<circle cx="130.00" cy="68.00" r="4.0" fill="#ffffff" stroke="#9aa3ab" stroke-width="1.1"/>
+<circle cx="152.00" cy="68.00" r="4.0" fill="#ffffff" stroke="#9aa3ab" stroke-width="1.1"/>
+<text xml:space="preserve" x="183.00" y="70.60" font-size="7.4" fill="#6f6f6f" text-anchor="start" font-style="normal" font-weight="normal">1 &#215; 4</text>
+<text xml:space="preserve" x="47.00" y="104.70" font-size="8.4" fill="#1a1a1a" text-anchor="start" font-style="normal" font-weight="normal"><tspan font-style="italic">g</tspan><tspan font-size="5.4" dy="1.6">3</tspan></text>
+<circle cx="64.00" cy="102.00" r="4.0" fill="#1f4e79"/>
+<circle cx="86.00" cy="102.00" r="4.0" fill="#1f4e79"/>
+<circle cx="108.00" cy="102.00" r="4.0" fill="#1f4e79"/>
+<circle cx="130.00" cy="102.00" r="4.0" fill="#ffffff" stroke="#9aa3ab" stroke-width="1.1"/>
+<circle cx="152.00" cy="102.00" r="4.0" fill="#ffffff" stroke="#9aa3ab" stroke-width="1.1"/>
+<text xml:space="preserve" x="183.00" y="104.60" font-size="7.4" fill="#6f6f6f" text-anchor="start" font-style="normal" font-weight="normal">3 &#215; 2</text>
+<text xml:space="preserve" x="183.00" y="17.50" font-size="7.2" fill="#6f6f6f" text-anchor="start" font-style="normal" font-weight="normal"><tspan font-style="italic">P</tspan><tspan font-size="5.2" dy="1.5">g</tspan><tspan font-style="italic" dy="-1.5">N</tspan><tspan font-size="5.2" dy="1.5">g</tspan></text>
+<path d="M 69.10 31.68 Q 97.00 19.00 124.90 31.68" fill="none" stroke="#cc4125" stroke-width="1.6" stroke-linecap="round"/>
+<path d="M 68.53 71.29 Q 97.00 92.00 124.64 100.38" fill="none" stroke="#6fa8dc" stroke-width="1.6" stroke-linecap="round"/>
+<text xml:space="preserve" x="64.00" y="12.00" font-size="7.0" fill="#cc4125" text-anchor="start" font-style="normal" font-weight="normal">within-group pair</text>
+<text xml:space="preserve" x="157.00" y="88.00" font-size="7.0" fill="#2f6ea8" text-anchor="start" font-style="normal" font-weight="normal">between-group pair</text>
+<circle cx="64.00" cy="126.00" r="4.0" fill="#1f4e79"/>
+<text xml:space="preserve" x="72.00" y="128.60" font-size="7.0" fill="#1a1a1a" text-anchor="start" font-style="normal" font-weight="normal">positive</text>
+<circle cx="123.00" cy="126.00" r="4.0" fill="#ffffff" stroke="#9aa3ab" stroke-width="1.1"/>
+<text xml:space="preserve" x="131.00" y="128.60" font-size="7.0" fill="#1a1a1a" text-anchor="start" font-style="normal" font-weight="normal">negative</text>
+<text xml:space="preserve" x="232.00" y="11.50" font-size="10" fill="#000000" text-anchor="start" font-style="normal" font-weight="bold">b</text>
+<text xml:space="preserve" x="366.50" y="29.00" font-size="9.3" fill="#1a1a1a" text-anchor="middle" font-style="normal" font-weight="normal">AUC<tspan font-size="5.6" dy="1.7">pooled</tspan><tspan dy="-1.7">&#160;=&#160;</tspan><tspan font-style="italic">w</tspan><tspan>&#160;AUC</tspan><tspan font-size="5.6" dy="1.7">within</tspan><tspan dy="-1.7">&#160;+&#160;(1&#160;&#8722;&#160;</tspan><tspan font-style="italic">w</tspan><tspan>)&#160;AUC</tspan><tspan font-size="5.6" dy="1.7">between</tspan></text>
+<text xml:space="preserve" x="265.50" y="62.80" font-size="9.0" fill="#1a1a1a" text-anchor="start" font-style="normal" font-weight="normal"><tspan font-style="italic">w</tspan>&#160;&#160;=</text>
+<line x1="288.50" y1="60.0" x2="332.50" y2="60.0" stroke="#1a1a1a" stroke-width="0.7"/>
+<text xml:space="preserve" x="310.50" y="56.60" font-size="7.6" fill="#1a1a1a" text-anchor="middle" font-style="normal" font-weight="normal">&#8721;<tspan font-size="5.2" dy="2.2">g</tspan><tspan font-size="7.6" font-style="italic" dy="-2.2">P</tspan><tspan font-size="5.2" dy="1.5">g</tspan><tspan font-size="7.6" font-style="italic" dy="-1.5">N</tspan><tspan font-size="5.2" dy="1.5">g</tspan></text>
+<text xml:space="preserve" x="310.50" y="69.00" font-size="7.6" fill="#1a1a1a" text-anchor="middle" font-style="normal" font-weight="normal"><tspan font-style="italic">P N</tspan></text>
+<text xml:space="preserve" x="343.50" y="62.80" font-size="9.0" fill="#1a1a1a" text-anchor="middle" font-style="normal" font-weight="normal">=</text>
+<line x1="353.50" y1="60.0" x2="373.50" y2="60.0" stroke="#1a1a1a" stroke-width="0.7"/>
+<text xml:space="preserve" x="363.50" y="56.60" font-size="7.6" fill="#1a1a1a" text-anchor="middle" font-style="normal" font-weight="normal">16</text>
+<text xml:space="preserve" x="363.50" y="69.00" font-size="7.6" fill="#1a1a1a" text-anchor="middle" font-style="normal" font-weight="normal">54</text>
+<text xml:space="preserve" x="382.50" y="62.80" font-size="9.0" fill="#1a1a1a" text-anchor="start" font-style="normal" font-weight="normal">=&#160;0.30</text>
+<rect x="236.0" y="86.0" width="261.0" height="15.0" fill="#6fa8dc" fill-opacity="0.45"/>
+<rect x="236.0" y="86.0" width="77.33" height="15.0" fill="#cc4125"/>
+<text xml:space="preserve" x="274.67" y="96.10" font-size="7.6" fill="#ffffff" text-anchor="middle" font-style="normal" font-weight="normal"><tspan font-style="italic">w</tspan></text>
+<text xml:space="preserve" x="405.17" y="96.10" font-size="7.6" fill="#1a1a1a" text-anchor="middle" font-style="normal" font-weight="normal">1 &#8722; <tspan font-style="italic">w</tspan></text>
+<text xml:space="preserve" x="236.00" y="111.00" font-size="7.0" fill="#cc4125" text-anchor="start" font-style="normal" font-weight="normal">within-group pairs</text>
+<text xml:space="preserve" x="497.00" y="111.00" font-size="7.0" fill="#2f6ea8" text-anchor="end" font-style="normal" font-weight="normal">between-group pairs</text>
+<text xml:space="preserve" x="366.50" y="125.00" font-size="6.8" fill="#6f6f6f" text-anchor="middle" font-style="normal" font-weight="normal">A schematic; the measured weights are in&#160;c and&#160;d.</text>
+</g></svg>
