@@ -179,8 +179,9 @@ def main():
     w(r"\bottomrule\end{tabular}")
     w(r"\caption{\textbf{System-level outcomes on the same 80 systems.} "
       r"Success@$k$ is the share of systems whose $k$ best-scored configurations "
-      r"include one whose DFT relaxation lies within 0.1~eV of the system minimum; "
-      r"regret is the energy above that minimum of the best of the $k$. This uses "
+      r"include one whose DFT relaxation lies within 0.1~eV of the lowest reference "
+      r"DFT-relaxed energy available for that system; regret is the energy above "
+      r"that reference minimum of the best of the $k$. This uses "
       r"the DFT relaxation of each configuration; AdsorbML's success rate instead "
       r"runs a DFT single point on the ML-relaxed structure, which we did not. "
       r"Unlike every other quantity in this section, Success@$k$ ranks all of a "
@@ -291,8 +292,8 @@ def main():
       r"alike."
       % (f(mc, 4), f(ex, 4), E.difference.min(), E.difference.max(),
          n_tr, n_tr_ex, len(PT[PT.kind == "published"])))
-    w(r"\paragraph{The bootstrap seed, and multiplicity.} Every interval in this "
-      r"paper is an individual one. Two questions follow: whether the verdicts "
+    w(r"\paragraph{The bootstrap seed, and multiplicity.} The primary intervals in "
+      r"this paper are individual ones. Two questions follow: whether the verdicts "
       r"depend on the one seed that drew the resamples, and whether they survive "
       r"an adjustment for the size of the family. Repeating the "
       r"published-checkpoint comparison under %d seeds (%d resamples each) gives "

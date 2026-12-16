@@ -364,3 +364,73 @@ unchanged.
   itself being in the SI already.
 - Main text 4,995 words, abstract 150.
 
+## v44 (2026-12-16)
+
+Reviewer pass on v43: scientific-accuracy corrections and selective reversal of
+colloquial wording. Scope frozen; no new data, no model run, no figure change.
+
+Scientific accuracy
+
+- Introduction: "two groups of similar size leave most of the weight inside"
+  was wrong. Two groups that split the actives and the inactives evenly give
+  $w = 1/2$ exactly, not most of the weight. The sentence now reads that many
+  sparse groups drive $w$ towards zero whereas few groups retain substantially
+  more weight within, one half exactly in that case.
+- Introduction: "$w$ follows from how many records each target is expected to
+  have" was inaccurate, since equal group sizes still give different $w$ when
+  the actives and inactives are spread differently. It now reads that $w$ is
+  determined by how actives and inactives are distributed across groups and can
+  be anticipated from a benchmark's expected label composition.
+- Introduction: "a fault in the split, which splitting differently fixes" was
+  too strong; it now reads that each can be mitigated by split design, and that
+  this paper is about a property of the metric that persists under a
+  leakage-controlled split.
+- OC20-Dense success criterion: "within 0.1 eV of the system minimum" implied a
+  known global minimum. Main text, Methods and the SI table caption now say
+  "within 0.1 eV of the lowest reference DFT-relaxed energy available for that
+  system", with a clause stating that this is the best the released data record
+  and not a proven global minimum.
+- Methods now separates reference DFT convergence (which selected the 65,073
+  configurations and the 5,527 relaxed here) from ML-relaxation convergence
+  (the 349 and 317 that had not converged at 300 steps and kept their last
+  energy without being dropped).
+- Main Table 1's T3 fold-averaging residual was printed as 0.043; the maximum
+  over the four T3 rows is 0.044086, on the receptor-prior row. The main text
+  now reads 0.044 and names that row, and the SI states that its 0.0441 is the
+  figure Table 1 reports as 0.044.
+- SECOM is now named explicitly as giving no resolved inversion, beside
+  C-MAPSS's one negligible resolved inversion.
+- The SI audit paragraph's "Every interval in this paper is an individual one"
+  is now "The primary intervals in this paper are individual ones", matching
+  the main text.
+- The OC20 composition weight is stated as $w = 0.0010$ in both the
+  group-disjoint and the group-shared setting, with 0.0124 for the 80-system
+  relaxation subset.
+
+Wording
+
+- Colloquial phrasings introduced in v43 were replaced where they read as a
+  science column rather than a paper: blows up to amplifies; knows no chemistry
+  to has no molecular inputs; throw away to omit; within-target job to
+  within-target task; the screening side is firm to the screening differences
+  are statistically resolved; we redid it to we repeated the analysis; once the
+  split is honest to under a leakage-controlled evaluation; which target is
+  easier to hit to differences in target-specific activity prevalence; the
+  pooled average leans on to the comparison the pooled metric represents; the
+  closest thing here to a target panel to an analogue of a multi-target
+  screening panel; None of this is chemical to These effects are not specific to
+  molecular prediction.
+- Abstract: the opening claim is no longer absolute ("global discrimination can
+  diverge from screening utility" in place of "ranking well overall is not
+  screening well"), the decomposition is stated in the general within-/
+  between-group terms rather than target-specific ones, "compress, amplify or
+  reverse" is restored, and Matbench is introduced with "By contrast" rather
+  than as a reverse phenomenon. 135 words.
+- The Discussion's opening paragraph now states the recommendation, the range of
+  behaviours (concordant, compressed, amplified, reversed) and the catalysis
+  case, rather than listing them as a single sentence of examples.
+- The plainer sentence structure of v43 is kept everywhere else; the manuscript
+  was not mechanically rewritten back into the v41 register.
+
+Main text 4,999 words, abstract 135.
+
