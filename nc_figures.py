@@ -703,12 +703,41 @@ def fig5(res, out):
             include_groups=False)
         return g.dropna()
 
-    def own_w_at(g, own):
-        """Where to draw the benchmark's own weight: the edge of its bin."""
+    def own_w_bin(g, own):
+        """Which bar holds the benchmark's own weight.
+
+        The bars sit at equal spacing regardless of how wide their bins are,
+        so a line drawn between two of them would claim a position the axis
+        cannot carry. The bar itself is marked instead.
+        """
         for i, iv in enumerate(g.index):
             if iv.left <= own < iv.right:
-                return i + 0.5
+                return i
         return None
+
+    def mark_own_w(A, g, own, textxy):
+        """Outline the bar whose bin holds the benchmark's own weight.
+
+        A line between two bars would claim a position on an axis that only
+        orders the bins, so the bar is outlined and labelled by a leader.
+        """
+        i = own_w_bin(g, own)
+        if i is None:
+            return
+        h = 0.0
+        for p in A.patches:
+            if abs(p.get_x() + p.get_width() / 2 - i) < 1e-9:
+                p.set_edgecolor("k")
+                p.set_linewidth(0.9)
+                h = p.get_height()
+        A.annotate("benchmark's own\n$w = %g$" % own,
+                   xy=(i, h), xycoords="data",
+                   xytext=textxy, textcoords="axes fraction",
+                   fontsize=6.3, va="center", ha="left", color="#555555",
+                   linespacing=1.25,
+                   arrowprops=dict(arrowstyle="-", linewidth=0.6,
+                                   color="#888888",
+                                   shrinkA=1.0, shrinkB=2.0))
 
     print("F5b  prior minus boosting by w bin, M2OR T1")
     g = binned(C, "ReceptorPrior", "HistGB")
@@ -716,17 +745,13 @@ def fig5(res, out):
               color=[RED if v > 0 else DBLUE for v in g.d.values], zorder=3,
               width=0.78)
     ax[1].axhline(0, color="k", linewidth=0.8, zorder=2)
-    xown = own_w_at(g, 0.0033)          # M2OR T1's own pair weight
-    ax[1].axvline(xown, color="k", ls=":", linewidth=0.9, zorder=2)
+
     ax[1].set_xticks(range(len(g)))
     ax[1].set_xticklabels(["%.2g" % w for w in g.w.values], fontsize=6.3,
                           rotation=45)
     ax[1].set_xlabel("mean $w$ of resampled folds")
     ax[1].set_ylabel("prior $-$ boosting,\npooled AUROC")
-    ax[1].annotate("benchmark's own $w$", xy=(xown, 0.02),
-                   xycoords=("data", "axes fraction"), xytext=(4, 0),
-                   textcoords="offset points", fontsize=6.3, va="bottom",
-                   ha="left", color="#555555")
+    mark_own_w(ax[1], g, 0.0033, (0.12, 0.46))   # M2OR T1's own pair weight
     for i, (d, w, n) in enumerate(zip(g.d.values, g.w.values, g.n.values)):
         print("     w~%.3g  prior-boosting %+.3f  (n=%d)" % (w, d, n))
     tidy(ax[1]); letter(ax[1], "b")
@@ -738,13 +763,7 @@ def fig5(res, out):
               color=[RED if v > 0 else DBLUE for v in gc.d.values], zorder=3,
               width=0.78)
     ax[2].axhline(0, color="k", linewidth=0.8, zorder=2)
-    xownc = own_w_at(gc, 0.094)         # ChEMBL T1's own pair weight
-    if xownc is not None:
-        ax[2].axvline(xownc, color="k", ls=":", linewidth=0.9, zorder=2)
-        ax[2].annotate("benchmark's own $w$", xy=(xownc, 0.02),
-                       xycoords=("data", "axes fraction"), xytext=(4, 0),
-                       textcoords="offset points", fontsize=6.3, va="bottom",
-                       ha="left", color="#555555")
+    mark_own_w(ax[2], gc, 0.094, (0.14, 0.26))  # ChEMBL T1's own pair weight
     ax[2].set_xticks(range(len(gc)))
     ax[2].set_xticklabels(["%.2g" % w for w in gc.w.values], fontsize=6.3,
                           rotation=45)
@@ -888,7 +907,7 @@ def fig7(res, out):
     # sits more than a standard deviation from its own mean.
     SUM = pd.read_csv(os.path.join(res, "public_dti_summary.csv")) \
             .set_index(["dataset", "model"])
-    SWEEP = pd.read_csv(os.path.join(res, "public_dti_seed_sweep.csv"))
+    SWEEP_ALL = pd.read_csv(os.path.join(res, "public_dti_seed_sweep.csv"))
 
     # Mean attainable EF@5% per benchmark: each eligible screen is bounded by
     # min(k5, n_pos) / (k5 * prevalence), using the same eligibility rule and
@@ -946,16 +965,29 @@ def fig7(res, out):
                 if (d, arm) in SUM.index:
                     v.append(float(SUM.loc[(d, arm), col]))
                     e.append(float(SUM.loc[(d, arm), col + "_sd"]))
-                else:                      # Human: no five-seed sweep for it
-                    v.append(R.loc[(d, arm), col] if (d, arm) in R.index
-                             else np.nan)
-                    e.append(0.0)
+                else:
+                    # Human is absent from the summary file, so its mean and
+                    # spread are taken from the per-seed sweep here rather
+                    # than from the single fit the decomposition table holds:
+                    # a one-draw bar beside five-seed bars is not like for
+                    # like, and the Supplementary table reports the mean.
+                    q = SWEEP_ALL[(SWEEP_ALL.dataset == d)
+                                  & (SWEEP_ALL.model == arm)
+                                  & (SWEEP_ALL.split == "random")][col]
+                    if len(q):
+                        v.append(float(q.mean()))
+                        e.append(float(q.std(ddof=1)) if len(q) > 1 else 0.0)
+                    else:
+                        v.append(R.loc[(d, arm), col] if (d, arm) in R.index
+                                 else np.nan)
+                        e.append(0.0)
             A.bar(x + off, v, W, color=c, zorder=3, yerr=e,
                   error_kw=dict(lw=0.7, capsize=1.2),
                   label=albl if j == 0 else None)
             src = (RAW.rename(columns={"dataset": "dataset"})
                    if arm == "DrugBAN" else
-                   SWEEP[SWEEP.model == arm])
+                   SWEEP_ALL[(SWEEP_ALL.model == arm)
+                             & (SWEEP_ALL.split == "random")])
             for xi, d in enumerate(dss):
                 if src is None or d not in set(src.dataset):
                     continue

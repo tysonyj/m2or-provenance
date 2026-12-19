@@ -156,6 +156,72 @@ if pd is not None and os.path.isdir(RES):
         FAIL.append("Figure 4 must use the half-open bins of Table S37 "
                     f"(figure {edges[:9]}, table {lefts})")
 
+if pd is not None and os.path.isdir(RES):
+    # ---------------------------------------------- claims against the tables
+    # Three rounds running, a corrected sentence was left standing beside the
+    # sentence it replaced. These checks recompute the ordering from the
+    # released per-seed table and read the claim out of the documents, so a
+    # survivor fails rather than waiting for a reader to find it.
+    sw = pd.read_csv(os.path.join(RES, "public_dti_seed_sweep.csv"))
+    sw = sw[sw.split == "random"]
+    MEASURES = {"hits_at_budget": "actives per ten assays",
+                "precision_at_5": "precision@5",
+                "ef_5": "enrichment at 5 per cent"}
+    NICE = {"TargetPrior": "the prior", "MorganLogistic": "logistic",
+            "MorganRandomForest": "random forest",
+            "MorganHistGB": "boosting"}
+
+    def order(ds, col):
+        g = sw[sw.dataset == ds].groupby("model")[col].mean()
+        return list(g.sort_values(ascending=False).index)
+
+    N += 1
+    # random forest's rank on BindingDB under each measure, as the SI states it
+    ranks = {}
+    for col in MEASURES:
+        o = order("bindingdb", col)
+        ranks[col] = o.index("MorganRandomForest") + 2   # DrugBAN sits above
+    pooled_rank = order("bindingdb", "auc_pooled").index("MorganRandomForest") + 2
+    want = ("last by pooled AUROC, third by actives recovered and by\n"
+            "precision@5, and second by mean enrichment at 5 per cent")
+    if not (pooled_rank == 5 and ranks["hits_at_budget"] == 3
+            and ranks["precision_at_5"] == 3 and ranks["ef_5"] == 2
+            and want in SI):
+        FAIL.append("random forest on BindingDB ranks %d pooled and %d/%d/%d "
+                    "on the three screening measures; the SI sentence must "
+                    "say exactly that"
+                    % (pooled_rank, ranks["hits_at_budget"],
+                       ranks["precision_at_5"], ranks["ef_5"]))
+
+    N += 1
+    # the three screening measures do not agree on BindingDB, and the SI must
+    # not claim they do
+    orders = {c: order("bindingdb", c) for c in MEASURES}
+    agree = len({tuple(v) for v in orders.values()}) == 1
+    if agree:
+        FAIL.append("the three screening orderings now agree on BindingDB; "
+                    "the SI paragraph that names the disagreement is stale")
+
+    N += 1
+    # Human's figure bars and its Supplementary row are the same five-seed mean
+    hm = sw[(sw.dataset == "human")
+            & (sw.model == "MorganRandomForest")].auc_pooled
+    if not (f"{hm.mean():.4f}" == "0.9612"
+            and f"${hm.mean():.4f}\\pm{hm.std(ddof=1):.4f}$" in SI
+            and "five-seed means like every other bar here" in MAIN):
+        FAIL.append("Human's random forest must be the five-seed mean "
+                    f"{hm.mean():.4f} in both the table and the caption")
+
+# absolutes that were each true of an earlier draft and false of this one
+nowhere("superseded absolutes about the inverting pairs",
+        r"(Every seed-consistent inversion|in every inverting pair|"
+        r"Every inverting pair)")
+nowhere("superseded absolutes about the screening columns",
+        r"(third on every screening column|"
+        r"every one of the three screening measures)")
+nowhere("the pooled weight claimed for every OC20 setting",
+        r"\$w = 0\.0010\$ throughout", "main")
+
 # the known notices on cited work, carried forward from earlier rounds
 KNOWN_NOTICES = {"riebesell2025matbench": "Author Correction, checked"}
 for key in KNOWN_NOTICES:
