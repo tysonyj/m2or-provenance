@@ -97,6 +97,65 @@ nowhere("colloquial leftovers",
 nowhere("the superseded reproduction claim",
         r"reproduces their released tables value for value\.", "si")
 
+# ------------------------------------------------- recomputed from the tables
+# These three were each stated wrongly in a draft, so each is now recomputed
+# from the released file rather than compared between the two documents.
+RES = "/home/claude/m2or-provenance/results"
+try:
+    import pandas as pd
+except ImportError:
+    pd = None
+
+if pd is not None and os.path.isdir(RES):
+    N += 1
+    inv = pd.read_csv(os.path.join(RES, "public_dti_inversions.csv"))
+    meas = ["inverted_hits_at_budget", "inverted_precision_at_5",
+            "inverted_ef_5"]
+    seedwise = inv[(inv[meas].eq(inv.n_combinations, axis=0)).any(axis=1)]
+    with_rf = seedwise.apply(
+        lambda r: "RandomForest" in r.model_a + r.model_b, axis=1).sum()
+    if not (len(seedwise) == 6 and with_rf == 5
+            and "Five of the six seed-consistent inverting pairs" in MAIN):
+        FAIL.append(f"seed-consistent inverting pairs: {with_rf} of "
+                    f"{len(seedwise)} contain random forest, and the main "
+                    f"text must say so in those words")
+
+    N += 1
+    # the compression figures carry four decimals wherever they appear
+    comp = pd.read_csv(os.path.join(RES, "public_dti_summary.csv"))
+    comp = comp.set_index(["dataset", "model"])
+    pg = (comp.loc[("bindingdb", "DrugBAN"), "auc_pooled"]
+          - comp.loc[("bindingdb", "TargetPrior"), "auc_pooled"])
+    wg = (comp.loc[("bindingdb", "DrugBAN"), "auc_within"]
+          - comp.loc[("bindingdb", "TargetPrior"), "auc_within"])
+    # three decimals round the pooled gap to 0.061 and lose the 6.6 ratio,
+    # so the BindingDB compression is quoted at four wherever it appears
+    quoted = re.findall(r"prior to the deep model is ([\d.]+) while the "
+                        r"within-target term spans ([\d.]+)", MAIN)
+    quoted += re.findall(r"inputs to a published deep model is ([\d.]+),", SI)
+    if not (f"{pg:.4f}" == "0.0615" and f"{wg:.4f}" == "0.4030"
+            and quoted and all(v in ("0.0615", "0.4030")
+                               for q in quoted for v in
+                               (q if isinstance(q, tuple) else (q,)))):
+        FAIL.append("BindingDB compression must be quoted as 0.0615 and "
+                    f"0.4030 everywhere (recomputed {pg:.4f}, {wg:.4f}; "
+                    f"found {quoted})")
+
+    N += 1
+    # Figure 4 and Supplementary Table S37 must bin the same resamples
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "ncf", "/home/claude/m2or-provenance/nc_figures.py")
+    src = open("/home/claude/m2or-provenance/nc_figures.py").read()
+    m = re.search(r"STRESS_EDGES = \[([^\]]*)\]", src)
+    edges = [float(x) for x in m.group(1).split(",")] if m else []
+    want = [0, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5, 0.75]
+    si_bins = re.findall(r"\$\[([\d.]+), ([\d.]+)[)\]]\$\s*&", SI)
+    lefts = sorted({float(a) for a, _ in si_bins})
+    if not (edges[:9] == want and lefts == want and "right=False" in src):
+        FAIL.append("Figure 4 must use the half-open bins of Table S37 "
+                    f"(figure {edges[:9]}, table {lefts})")
+
 # the known notices on cited work, carried forward from earlier rounds
 KNOWN_NOTICES = {"riebesell2025matbench": "Author Correction, checked"}
 for key in KNOWN_NOTICES:

@@ -519,7 +519,9 @@ def fig3(res, out):
     fig = plt.figure(figsize=(FIGW, 4.75))
     outer = fig.add_gridspec(2, 1, height_ratios=[1.0, 1.06], hspace=0.52,
                              left=0.112, right=0.955, top=0.945, bottom=0.085)
-    top = outer[0].subgridspec(1, 3, wspace=0.56)
+    # panel b carries the longest tick labels of the three
+    top = outer[0].subgridspec(1, 3, wspace=0.52,
+                               width_ratios=[1.0, 1.22, 1.0])
     bot = outer[1].subgridspec(1, 2, width_ratios=[1.0, 1.55], wspace=0.34)
     ax = [fig.add_subplot(top[0, 0]), fig.add_subplot(top[0, 1]),
           fig.add_subplot(top[0, 2]), fig.add_subplot(bot[0, 0]),
@@ -688,15 +690,25 @@ def fig5(res, out):
     tidy(ax[0]); letter(ax[0], "a")
 
     # b: what resampling the target set does to the ranking, M2OR
+    # the same bins, with the same half-open convention, as the Supplementary
+    # table this panel plots, so a reader can read one off the other
+    STRESS_EDGES = [0, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1.0001]
+
     def binned(frame, a, b):
         f = frame.dropna(subset=["w", "auc_" + a, "auc_" + b]).copy()
-        edges = [0, 0.02, 0.05, 0.1, 0.2, 0.35, 0.5, 1.01]
-        f["bin"] = pd.cut(f.w, edges)
+        f["bin"] = pd.cut(f.w, STRESS_EDGES, right=False)
         g = f.groupby("bin", observed=True).apply(
             lambda s: pd.Series({"d": (s["auc_" + a] - s["auc_" + b]).mean(),
                                  "w": s.w.mean(), "n": len(s)}),
             include_groups=False)
         return g.dropna()
+
+    def own_w_at(g, own):
+        """Where to draw the benchmark's own weight: the edge of its bin."""
+        for i, iv in enumerate(g.index):
+            if iv.left <= own < iv.right:
+                return i + 0.5
+        return None
 
     print("F5b  prior minus boosting by w bin, M2OR T1")
     g = binned(C, "ReceptorPrior", "HistGB")
@@ -704,14 +716,14 @@ def fig5(res, out):
               color=[RED if v > 0 else DBLUE for v in g.d.values], zorder=3,
               width=0.78)
     ax[1].axhline(0, color="k", linewidth=0.8, zorder=2)
-    n_low = int(np.sum([iv.right <= 0.02 for iv in g.index]))
-    ax[1].axvline(-0.5 + n_low, color="k", ls=":", linewidth=0.9, zorder=2)
+    xown = own_w_at(g, 0.0033)          # M2OR T1's own pair weight
+    ax[1].axvline(xown, color="k", ls=":", linewidth=0.9, zorder=2)
     ax[1].set_xticks(range(len(g)))
     ax[1].set_xticklabels(["%.2g" % w for w in g.w.values], fontsize=6.3,
                           rotation=45)
     ax[1].set_xlabel("mean $w$ of resampled folds")
     ax[1].set_ylabel("prior $-$ boosting,\npooled AUROC")
-    ax[1].annotate("benchmark's own $w$", xy=(-0.5 + n_low, 0.02),
+    ax[1].annotate("benchmark's own $w$", xy=(xown, 0.02),
                    xycoords=("data", "axes fraction"), xytext=(4, 0),
                    textcoords="offset points", fontsize=6.3, va="bottom",
                    ha="left", color="#555555")
@@ -726,6 +738,13 @@ def fig5(res, out):
               color=[RED if v > 0 else DBLUE for v in gc.d.values], zorder=3,
               width=0.78)
     ax[2].axhline(0, color="k", linewidth=0.8, zorder=2)
+    xownc = own_w_at(gc, 0.094)         # ChEMBL T1's own pair weight
+    if xownc is not None:
+        ax[2].axvline(xownc, color="k", ls=":", linewidth=0.9, zorder=2)
+        ax[2].annotate("benchmark's own $w$", xy=(xownc, 0.02),
+                       xycoords=("data", "axes fraction"), xytext=(4, 0),
+                       textcoords="offset points", fontsize=6.3, va="bottom",
+                       ha="left", color="#555555")
     ax[2].set_xticks(range(len(gc)))
     ax[2].set_xticklabels(["%.2g" % w for w in gc.w.values], fontsize=6.3,
                           rotation=45)
@@ -1018,7 +1037,10 @@ def fig7(res, out):
     D.barh(yy, [g[1] for g in gaps], 0.40, color=[g[2] for g in gaps],
            zorder=3)
     for i, (lab, v, _) in enumerate(gaps):
-        D.annotate("%.3f" % v, xy=(v, i), xytext=(4, 0),
+        # four decimals, the precision the Supplementary table carries: at
+        # three the pooled gap rounds to 0.061 and the ratio no longer
+        # reproduces from the printed numbers
+        D.annotate("%.4f" % v, xy=(v, i), xytext=(4, 0),
                    textcoords="offset points", va="center", ha="left",
                    fontsize=7.4)
     ratio = gaps[1][1] / gaps[0][1]
