@@ -121,8 +121,17 @@ def shrink_to_fit(ann, ax, x0, x1, floor=5.2):
 
 
 def save(fig, out, name, bbox="tight"):
+    """Write the figure twice: a 400 dpi raster and the vector original.
+
+    The manuscript includes the PNG, which is what the layout checks read;
+    the PDF is the editable line art a journal asks for at acceptance. Both
+    come from one draw, so they cannot drift apart. Figure 1 carries a
+    rasterised schematic inside its PDF, since that panel is an image.
+    """
     place_letters(fig)
     fig.savefig(os.path.join(out, name), dpi=400, bbox_inches=bbox)
+    vec = os.path.join(out, os.path.splitext(name)[0] + ".pdf")
+    fig.savefig(vec, bbox_inches=bbox)
     plt.close(fig)
 
 
@@ -212,9 +221,9 @@ def fig1(res, out):
     S.imshow(sch, interpolation="antialiased")
     S.set_axis_off()
     # the data row keeps the margins it had when it was a figure of its own
-    bot = fig.add_gridspec(1, 3, wspace=0.52, left=0.075, right=0.972,
+    bot = fig.add_gridspec(1, 2, wspace=0.42, left=0.075, right=0.972,
                            top=0.88 * DATA_H / H, bottom=0.21 * DATA_H / H)
-    ax = [fig.add_subplot(bot[0, i]) for i in range(3)]
+    ax = [fig.add_subplot(bot[0, i]) for i in range(2)]
 
     # a: the two kinds of pair, drawn to scale on T1, with the left edge of
     # the bar magnified so that a 0.33% sliver is visible at all. Two stacked
@@ -304,7 +313,7 @@ def fig1(res, out):
     ax[1].set_yticks(yy)
     ax[1].set_yticklabels([p[0] for p in panels], fontsize=6.1)
     ax[1].set_xscale("log")
-    ax[1].set_xlim(1.2e-5, 60)
+    ax[1].set_xlim(1.5e-5, 2.2)
     ax[1].set_xlabel("$w$, within-group pair share")
     ax[1].invert_yaxis()
     ax[1].legend(handles=[Patch(facecolor=GREY, label="built here"),
@@ -314,20 +323,6 @@ def fig1(res, out):
                  handlelength=1.0, handleheight=0.8, borderpad=0.1,
                  labelspacing=0.22)
     tidy(ax[1]); letter(ax[1], "d")
-
-    # c: what that costs on the primary task -- the pooled metric against what a
-    # per-target screen recovers, the one panel of this paper's own benchmark
-    S = pd.read_csv(os.path.join(res, "screening_M2OR_T1.csv"))
-    pooled = M[M.task == "T1"].groupby("model").auc_pooled.mean()
-    h = by_fold(S).hits_at_budget
-    print("F1c  M2OR T1 pooled against actives per ten assays")
-    scatter_models(ax[2], pooled, h, MODELS, PLACE_M2OR)
-    for m in MODELS:
-        print("     %-14s pooled %.3f  actives/10 assays %.2f"
-              % (m, pooled[m], h[m]))
-    ax[2].set_xlabel("pooled AUROC")
-    ax[2].set_ylabel("actives per ten assays")
-    tidy(ax[2]); fit_texts(ax[2]); letter(ax[2], "e")
 
     save(fig, out, "nc1.png", bbox=None)
 
@@ -371,12 +366,10 @@ def fig2(res, out):
     names = {"T1": "T1  new molecule", "T2": "T2  new source",
              "T3": "T3  replication"}
 
-    fig = plt.figure(figsize=(FIGW, 4.6))
-    gs = fig.add_gridspec(2, 3, wspace=0.50, hspace=0.72, left=0.095,
-                          right=0.985, top=0.97, bottom=0.095)
-    ax = [fig.add_subplot(gs[0, i]) for i in range(3)] + \
-         [fig.add_subplot(gs[1, 0]), fig.add_subplot(gs[1, 1]),
-          fig.add_subplot(gs[1, 2])]
+    fig = plt.figure(figsize=(FIGW, 2.62))
+    gs = fig.add_gridspec(1, 3, wspace=0.34, left=0.085, right=0.985,
+                          top=0.835, bottom=0.165)
+    ax = [fig.add_subplot(gs[0, i]) for i in range(3)]
 
     # a-c: within / between / pooled, one panel per task
     for j, t in enumerate(tasks):
@@ -411,10 +404,29 @@ def fig2(res, out):
     # The legend belongs to a-c; put it in the band between the rows, clear
     # of the top row's tick labels and of the lower row's panel letters.
     fig.legend(h, l, frameon=False, fontsize=7, ncol=3, handlelength=1.2,
-               columnspacing=2.2, loc="center", bbox_to_anchor=(0.54, 0.521))
+               columnspacing=2.2, loc="upper center",
+               bbox_to_anchor=(0.55, 0.998))
     letter(ax[0], "a")
     letter(ax[1], "b")
     letter(ax[2], "c")
+
+    save(fig, out, "nc2.png")
+
+
+def figS_tasks(res, out):
+    """The three task panels' companions, moved out of Figure 2 so that the
+    figure carries one message: the prior's between-target term across the
+    tasks, the receptor-indicator ablation, and the two ways of aggregating
+    the within-target term."""
+    W = pd.read_csv(os.path.join(res, "within_receptor.csv"))
+    A = pd.read_csv(os.path.join(res, "ablation_receptor_specificity.csv"))
+    tasks = ["T1", "T2", "T3"]
+
+    fig = plt.figure(figsize=(FIGW, 2.42))
+    gs = fig.add_gridspec(1, 3, wspace=0.42, left=0.085, right=0.985,
+                          top=0.94, bottom=0.185)
+    ax = {3: fig.add_subplot(gs[0, 0]), 4: fig.add_subplot(gs[0, 1]),
+          5: fig.add_subplot(gs[0, 2])}
 
     # d: the prior's between-target term across tasks -- the T3 inversion
     P = W[W.model == "ReceptorPrior"]
@@ -425,13 +437,13 @@ def fig2(res, out):
                       v, s=11, color=RED, alpha=0.65, linewidth=0, zorder=3)
         ax[3].plot([j - 0.22, j + 0.22], [v.mean()] * 2, color="k",
                    linewidth=1.4, zorder=4)
-        print("F2d  %s prior between-target mean %.3f (n=%d)"
+        print("FSt-a  %s prior between-target mean %.3f (n=%d)"
               % (t, v.mean(), len(v)))
     ax[3].axhline(0.5, color="k", ls=":", linewidth=0.9, zorder=2)
     ax[3].set_xticks(range(3)); ax[3].set_xticklabels(tasks)
     ax[3].set_ylabel("AUROC$_{\\rm between}$", labelpad=2)
     ax[3].set_xlim(-0.5, 2.5)
-    tidy(ax[3]); letter(ax[3], "d")
+    tidy(ax[3]); letter(ax[3], "a")
 
     # e: fingerprint-only against the full model, within-target, T1
     full = W[(W.task == "T1") & (W.model == "HistGB")].set_index("fold")
@@ -449,10 +461,10 @@ def fig2(res, out):
                    % ((fv - av).mean(), int((fv > av).sum()), len(common)),
                    xy=(0.98, 0.03), xycoords="axes fraction", fontsize=7,
                    ha="right", va="bottom", linespacing=1.3)
-    print("F2e  T1 within: full %.3f  fingerprint-only %.3f  increment %+.3f "
+    print("FSt-b  T1 within: full %.3f  fingerprint-only %.3f  increment %+.3f "
           "in %d/%d folds" % (fv.mean(), av.mean(), (fv - av).mean(),
                               int((fv > av).sum()), len(common)))
-    tidy(ax[4]); letter(ax[4], "e")
+    tidy(ax[4]); letter(ax[4], "b")
 
     # f: macro against pair-weighted within-target AUROC
     for t, c in zip(tasks, [DBLUE, LBLUE, RED]):
@@ -466,9 +478,9 @@ def fig2(res, out):
     ax[5].set_xlim(0.3, 0.95); ax[5].set_ylim(0.3, 0.95)
     ax[5].legend(frameon=False, fontsize=7, loc="lower right",
                  handlelength=1.0, borderpad=0.1, labelspacing=0.25)
-    tidy(ax[5]); letter(ax[5], "f")
+    tidy(ax[5]); letter(ax[5], "c")
 
-    save(fig, out, "nc2.png")
+    save(fig, out, "figS_tasks.png")
 
 
 # ------------------------------------------------------------------- figure 3
@@ -485,10 +497,21 @@ def fig3(res, out):
     def hits(frame):
         return by_fold(frame).hits_at_budget
 
-    fig = plt.figure(figsize=(FIGW, 2.5))
-    gs = fig.add_gridspec(1, 3, wspace=0.40, left=0.075, right=0.985,
-                          top=0.90, bottom=0.21)
-    ax = [fig.add_subplot(gs[0, i]) for i in range(3)]
+    N = pd.read_csv(os.path.join(res, "nested_selection_M2OR_T1.csv"))
+    mets = [("hits_at_budget", "actives per\nten assays"),
+            ("precision_at_5", "precision@5"),
+            ("ef_5", "enrichment\nat 5%")]
+
+    # Two rows: the inversion on top, what it costs below, with the panel
+    # carrying the headline number given the width of two.
+    fig = plt.figure(figsize=(FIGW, 4.75))
+    outer = fig.add_gridspec(2, 1, height_ratios=[1.0, 1.06], hspace=0.52,
+                             left=0.112, right=0.985, top=0.945, bottom=0.085)
+    top = outer[0].subgridspec(1, 3, wspace=0.46)
+    bot = outer[1].subgridspec(1, 2, width_ratios=[1.0, 1.55], wspace=0.34)
+    ax = [fig.add_subplot(top[0, 0]), fig.add_subplot(top[0, 1]),
+          fig.add_subplot(top[0, 2]), fig.add_subplot(bot[0, 0]),
+          fig.add_subplot(bot[0, 1])]
 
     # a: M2OR -- pooled against actives recovered
     pooled = W[W.task == "T1"].groupby("model").auc_pooled.mean()
@@ -504,21 +527,6 @@ def fig3(res, out):
                    fontsize=7.6)
     tidy(ax[0]); fit_texts(ax[0]); letter(ax[0], "a")
 
-    # b: ChEMBL -- the same axes, where the two agree
-    cp = CD[CD.task == "T1"].groupby("model").auc_pooled.mean()
-    hc = hits(SC)
-    print("F3b  ChEMBL kinase T1")
-    present = [m for m in MODELS if m in cp.index and m in hc.index]
-    scatter_models(ax[1], cp, hc, present, PLACE_CHEMBL)
-    for m in present:
-        print("     %-14s pooled %.3f  actives/10 assays %.2f" % (m, cp[m], hc[m]))
-    ax[1].set_xlabel("pooled AUROC")
-    ax[1].set_ylabel("actives per ten assays")
-    ax[1].annotate("ChEMBL kinase", xy=(0.03, 0.985),
-                   xycoords="axes fraction", ha="left", va="top",
-                   fontsize=7.6)
-    tidy(ax[1]); fit_texts(ax[1]); letter(ax[1], "b")
-
     # c: the inversion under three variants of the same comparison
     # The pretrained table carries the Morgan booster alongside the pretrained
     # learners, so the pretrained variant is restricted to the pretrained arm:
@@ -526,70 +534,70 @@ def fig3(res, out):
     variants = [("records", S), ("unique\nmolecules", SU),
                 ("pretrained\nembedding",
                  SP[SP.model.str.startswith(("Pretrained", "ReceptorPrior"))])]
-    print("F3c  actives per ten assays, prior against best learner")
+    print("F3b  actives per ten assays, prior against best learner")
     xs = np.arange(len(variants))
     for i, (lab, frame) in enumerate(variants):
         hh = hits(frame)
         prior = hh.get("ReceptorPrior", np.nan)
         best_m = hh.drop(index=[m for m in ["ReceptorPrior"] if m in hh.index]).idxmax()
         best = hh[best_m]
-        ax[2].bar([i - 0.17], [prior], 0.3, color=RED, zorder=3,
+        ax[1].bar([i - 0.17], [prior], 0.3, color=RED, zorder=3,
                   label="target prior" if i == 0 else None)
-        ax[2].bar([i + 0.17], [best], 0.3, color=DBLUE, zorder=3,
+        ax[1].bar([i + 0.17], [best], 0.3, color=DBLUE, zorder=3,
                   label="best learner" if i == 0 else None)
-        ax[2].annotate("$+$%.0f%%" % (100 * (best / prior - 1)),
+        ax[1].annotate("$+$%.0f%%" % (100 * (best / prior - 1)),
                        xy=(i + 0.17, best), xytext=(0, 3),
                        textcoords="offset points", fontsize=6.5, ha="center")
         print("     %-22s prior %.2f  %s %.2f  (+%.1f%%)"
               % (lab.replace("\n", " "), prior, best_m, best,
                  100 * (best / prior - 1)))
-    ax[2].set_xticks(xs)
-    ax[2].set_xticklabels([v[0] for v in variants], fontsize=6.8)
-    ax[2].set_ylabel("actives per ten assays")
-    ax[2].set_ylim(0, 3.45)
-    ax[2].legend(frameon=False, fontsize=6.8, loc="upper center", ncol=2,
+    ax[1].set_xticks(xs)
+    ax[1].set_xticklabels([v[0] for v in variants], fontsize=6.8)
+    ax[1].set_ylabel("actives per ten assays")
+    ax[1].set_ylim(0, 3.45)
+    ax[1].legend(frameon=False, fontsize=6.8, loc="upper center", ncol=2,
                  bbox_to_anchor=(0.5, 1.03), handlelength=1.1, borderpad=0.1,
                  columnspacing=1.0)
-    tidy(ax[2]); letter(ax[2], "c")
+    tidy(ax[1]); letter(ax[1], "b")
 
-    save(fig, out, "nc3.png")
-
-
-# ------------------------------------------------------------------- figure 4
-def fig4(res, out):
-    """What selecting on the pooled metric costs, with the outer fold excluded."""
-    N = pd.read_csv(os.path.join(res, "nested_selection_M2OR_T1.csv"))
-    mets = [("hits_at_budget", "actives per\nten assays"),
-            ("precision_at_5", "precision@5"),
-            ("ef_5", "enrichment\nat 5%")]
-
-    fig = plt.figure(figsize=(FIGW, 2.5))
-    gs = fig.add_gridspec(1, 3, wspace=0.46, left=0.085, right=0.985,
-                          top=0.93, bottom=0.30)
-    ax = [fig.add_subplot(gs[0, i]) for i in range(3)]
-
-    # a: which model each rule chooses
-    print("\nF4a  model chosen by each rule, over 25 outer folds")
+    # c: which model each rule chooses
+    print("\nF3c  model chosen by each rule, over 25 outer folds")
     rules = [("pick_pooled", "pooled AUROC"), ("pick_within", "within-target")]
     labs = [SHORT[m].replace("\n", " ") for m in MODELS]
     for i, (col, lab) in enumerate(rules):
         counts = [int((N[col] == m).sum()) for m in MODELS]
-        ax[0].barh(np.arange(len(MODELS)) + (i - 0.5) * 0.36, counts, 0.33,
+        ax[2].barh(np.arange(len(MODELS)) + (i - 0.5) * 0.36, counts, 0.33,
                    color=[DBLUE, GREEN][i], zorder=3, label=lab)
         print("     %-14s " % lab + "  ".join(
             "%s %d" % (m, c) for m, c in zip(MODELS, counts)))
-    ax[0].set_yticks(range(len(MODELS)))
-    ax[0].set_yticklabels(labs, fontsize=6.8)
-    ax[0].set_xlabel("outer folds selecting this model")
-    ax[0].legend(frameon=False, fontsize=6.8, loc="upper center", ncol=2,
-                 bbox_to_anchor=(0.5, -0.30), handlelength=1.1,
-                 columnspacing=1.0, borderpad=0.1)
-    ax[0].invert_yaxis()
-    tidy(ax[0]); letter(ax[0], "a")
+    ax[2].set_yticks(range(len(MODELS)))
+    ax[2].set_yticklabels(labs, fontsize=6.8)
+    ax[2].set_xlabel("outer folds selecting this model")
+    ax[2].legend(frameon=False, fontsize=6.8, loc="upper center", ncol=2,
+                 bbox_to_anchor=(0.5, -0.19), handlelength=1.1,
+                 columnspacing=1.4, borderpad=0.1)
+    ax[2].invert_yaxis()
+    tidy(ax[2]); letter(ax[2], "c")
 
-    # b: per-repeat paired differences -- five points per measure
+    # d: per-fold outcome on the measure the claim rests on
+    d = (N.within_hits_at_budget - N.pooled_hits_at_budget).values
+    order = np.argsort(d)
+    ax[3].bar(np.arange(len(d)), d[order],
+              color=[DBLUE if v > 0 else RED for v in d[order]], zorder=3,
+              width=0.8)
+    ax[3].axhline(0, color="k", linewidth=0.8, zorder=2)
+    ax[3].set_xlabel("outer fold, sorted")
+    ax[3].set_ylabel("difference in actives\nper ten assays")
+    ax[3].annotate("within-target rule better\nin %d of %d folds"
+                   % (int((d > 0).sum()), len(d)), xy=(0.04, 0.95),
+                   xycoords="axes fraction", fontsize=7, va="top")
+    print("F3d  per-fold differences: %d of %d positive, mean %+.3f"
+          % (int((d > 0).sum()), len(d), d.mean()))
+    tidy(ax[3]); letter(ax[3], "d")
+
+    # e: per-repeat paired differences -- five points per measure
     from scipy import stats
-    print("F4b  per-repeat paired differences (within minus pooled)")
+    print("F3e  per-repeat paired differences (within minus pooled)")
     for j, (col, lab) in enumerate(mets):
         rm = N.groupby("repeat").apply(
             lambda g: g["within_" + col].mean() - g["pooled_" + col].mean(),
@@ -603,40 +611,29 @@ def fig4(res, out):
         base = N["pooled_" + col].mean()
         rel = 100.0 * d / base
         rci = (100.0 * ci[0] / base, 100.0 * ci[1] / base)
-        ax[1].scatter(rel, np.full(len(rel), j), s=24, color=DBLUE,
+        ax[4].scatter(rel, np.full(len(rel), j), s=24, color=DBLUE,
                       alpha=0.8, zorder=4, linewidth=0)
-        ax[1].plot(rci, [j, j], color=DBLUE, linewidth=1.3, zorder=3)
-        ax[1].scatter([100.0 * d.mean() / base], [j], marker="|", s=140,
+        ax[4].plot(rci, [j, j], color=DBLUE, linewidth=1.3, zorder=3)
+        ax[4].scatter([100.0 * d.mean() / base], [j], marker="|", s=140,
                       color="k", zorder=5, linewidth=1.1)
         print("     %-22s %s   mean %+.1f%%  CI [%+.1f, %+.1f]"
               % (lab.replace("\n", " "),
                  " ".join("%+.3f" % x for x in d), 100 * d.mean() / base,
                  rci[0], rci[1]))
-    ax[1].axvline(0, color="k", ls=":", linewidth=0.9, zorder=2)
-    ax[1].set_yticks(range(len(mets)))
-    ax[1].set_yticklabels([m[1] for m in mets], fontsize=6.8)
-    ax[1].set_xlabel("advantage of within-target selection (%)")
-    ax[1].set_ylim(-0.6, len(mets) - 0.4)
-    ax[1].invert_yaxis()
-    tidy(ax[1]); letter(ax[1], "b")
+    gain = 100.0 * ((N.within_hits_at_budget.mean()
+                     / N.pooled_hits_at_budget.mean()) - 1.0)
+    ax[4].annotate("$+$%.0f%% actives\nat the same\nassay budget" % gain,
+                   xy=(0.975, 0.95), xycoords="axes fraction", ha="right",
+                   va="top", fontsize=8.4, color=DBLUE, linespacing=1.35)
+    ax[4].axvline(0, color="k", ls=":", linewidth=0.9, zorder=2)
+    ax[4].set_yticks(range(len(mets)))
+    ax[4].set_yticklabels([m[1] for m in mets], fontsize=6.8)
+    ax[4].set_xlabel("advantage of within-target selection (%)")
+    ax[4].set_ylim(-0.6, len(mets) - 0.4)
+    ax[4].invert_yaxis()
+    tidy(ax[4]); letter(ax[4], "e")
 
-    # c: per-fold outcome on the measure the claim rests on
-    d = (N.within_hits_at_budget - N.pooled_hits_at_budget).values
-    order = np.argsort(d)
-    ax[2].bar(np.arange(len(d)), d[order],
-              color=[DBLUE if v > 0 else RED for v in d[order]], zorder=3,
-              width=0.8)
-    ax[2].axhline(0, color="k", linewidth=0.8, zorder=2)
-    ax[2].set_xlabel("outer fold, sorted")
-    ax[2].set_ylabel("difference in actives\nper ten assays")
-    ax[2].annotate("within-target rule better\nin %d of %d folds"
-                   % (int((d > 0).sum()), len(d)), xy=(0.04, 0.95),
-                   xycoords="axes fraction", fontsize=7, va="top")
-    print("F4c  per-fold differences: %d of %d positive, mean %+.3f"
-          % (int((d > 0).sum()), len(d), d.mean()))
-    tidy(ax[2]); letter(ax[2], "c")
-
-    save(fig, out, "nc4.png")
+    save(fig, out, "nc3.png", bbox=None)
 
 
 # ------------------------------------------------------------------- figure 5
@@ -731,15 +728,36 @@ def fig5(res, out):
 
 # ------------------------------------------------------------------- figure 6
 def fig6(res, out):
-    """The third panel, and the three predictions fixed before it was built."""
+    """Where the two orderings agree: a database untouched while the method
+    was designed, and the three predictions fixed before a panel was built."""
     G = pd.read_csv(os.path.join(res, "gpcr", "within_receptor_T1.csv"))
     GS = pd.read_csv(os.path.join(res, "gpcr", "screening_T1.csv"))
     PW = pd.read_csv(os.path.join(res, "gpcr", "pair_weight_GPCR60.csv"))
+    SC = pd.read_csv(os.path.join(res, "screening_ChEMBL_T1.csv"))
+    CD = pd.read_csv(os.path.join(res, "chembl_decomp",
+                                  "within_receptor_all.csv"))
 
     fig = plt.figure(figsize=(FIGW, 2.85))
-    gs = fig.add_gridspec(1, 3, wspace=0.52, left=0.085, right=0.985,
+    gs = fig.add_gridspec(1, 4, wspace=0.56, left=0.072, right=0.985,
                           top=0.95, bottom=0.30)
-    ax = [fig.add_subplot(gs[0, i]) for i in range(3)]
+    ax = [fig.add_subplot(gs[0, i + 1]) for i in range(3)]
+    C = fig.add_subplot(gs[0, 0])
+
+    # a: ChEMBL kinases -- a database we had not touched while designing the
+    # method, on the axes of Figure 3a, where the two orderings agree.
+    cp = CD[CD.task == "T1"].groupby("model").auc_pooled.mean()
+    hc = by_fold(SC).hits_at_budget
+    present = [m for m in MODELS if m in cp.index and m in hc.index]
+    scatter_models(C, cp, hc, present, PLACE_CHEMBL)
+    print("\nF6a  ChEMBL kinase T1")
+    for m in present:
+        print("     %-14s pooled %.3f  actives/10 assays %.2f"
+              % (m, cp[m], hc[m]))
+    C.set_xlabel("pooled AUROC")
+    C.set_ylabel("actives per ten assays")
+    C.annotate("ChEMBL kinase", xy=(0.03, 0.985), xycoords="axes fraction",
+               ha="left", va="top", fontsize=7.6)
+    tidy(C); fit_texts(C); letter(C, "a")
 
     # a: P1 -- the weight, per fold, against the interval fixed in advance
     w = PW[PW.task == "T1"].w.values
@@ -763,7 +781,7 @@ def fig6(res, out):
                    ha="right", va="top", fontsize=7.6, fontweight="bold")
     print("\nF6a  GPCR w: mean %.4f, range %.4f-%.4f, interval [0.008, 0.035]"
           % (w.mean(), w.min(), w.max()))
-    tidy(ax[0]); letter(ax[0], "a")
+    tidy(ax[0]); letter(ax[0], "b")
 
     # b: P2 -- the prior does not lead the pooled metric here
     S = G[G.task == "T1"].groupby("model")[
@@ -777,7 +795,12 @@ def fig6(res, out):
         ax[1].bar(x + (i - 1) * 0.27, v, 0.25, color=c, zorder=3, label=lab)
     ax[1].axhline(0.5, color="k", ls=":", linewidth=0.9, zorder=2)
     ax[1].set_xticks(x)
-    ax[1].set_xticklabels([SHORT[m] for m in MODELS], fontsize=5.9)
+    # one word per model: the panel is a quarter of the page wide
+    TERSE = {"ReceptorPrior": "prior", "Logistic": "logistic",
+             "HistGB": "boosting", "RandomForest": "forest"}
+    ax[1].set_xticklabels([TERSE.get(m, SHORT[m]) for m in MODELS],
+                          fontsize=6.2, rotation=38, ha="right",
+                          rotation_mode="anchor")
     ax[1].set_ylim(0.45, 0.92)
     ax[1].set_ylabel("AUROC")
     ax[1].legend(frameon=False, fontsize=6.2, loc="upper center",
@@ -790,7 +813,7 @@ def fig6(res, out):
             print("     %-14s within %.3f  between %.3f  pooled %.3f"
                   % (m, S.loc[m, "auc_within"], S.loc[m, "auc_between"],
                      S.loc[m, "auc_pooled"]))
-    tidy(ax[1]); letter(ax[1], "b")
+    tidy(ax[1]); letter(ax[1], "c")
 
     # c: P3 -- the pooled ordering and the screening ordering agree
     h = by_fold(GS).hits_at_budget
@@ -807,7 +830,7 @@ def fig6(res, out):
     fit_texts(ax[2])
     ax[2].annotate("P3", xy=(0.97, 0.03), xycoords="axes fraction",
                    ha="right", va="bottom", fontsize=7.6, fontweight="bold")
-    tidy(ax[2]); letter(ax[2], "c")
+    tidy(ax[2]); letter(ax[2], "d")
 
     save(fig, out, "nc6.png")
 
@@ -859,33 +882,7 @@ def fig7(res, out):
                           left=0.085, right=0.985, top=0.955, bottom=0.095)
     ax = [fig.add_subplot(gs[i // 2, i % 2]) for i in range(4)]
 
-    # a: the weight across every panel in the paper, ours and theirs
-    panels = [("ChEMBL kinase", 0.0941, GREY), ("GPCR-60", 0.0244, GREY),
-              ("M2OR", 0.0033, GREY), ("BindingDB", 0.0018, LBLUE),
-              ("BioSNAP", 0.0004, LBLUE), ("Human", 0.0004, LBLUE)]
-    yy = np.arange(len(panels))
-    ax[0].barh(yy, [p[1] for p in panels], 0.68,
-               color=[p[2] for p in panels], zorder=3)
-    for i, (nm, v, _) in enumerate(panels):
-        ax[0].annotate("%.2f%%" % (100 * v), xy=(v, i), xytext=(4, 0),
-                       textcoords="offset points", fontsize=7.0,
-                       va="center", ha="left")
-        print("F7a  %-14s w = %.4f" % (nm, v))
-    ax[0].set_yticks(yy)
-    ax[0].set_yticklabels([p[0] for p in panels], fontsize=7.4)
-    ax[0].set_xscale("log")
-    ax[0].set_xlim(2.4e-4, 0.32)
-    ax[0].set_xlabel("$w$, within-target pair share", fontsize=8.0)
-    ax[0].invert_yaxis()
-    ax[0].legend(handles=[Patch(facecolor=GREY, label="panels built here"),
-                          Patch(facecolor=LBLUE,
-                                label="published DTI benchmarks")],
-                 frameon=False, fontsize=6.8, loc="lower right",
-                 handlelength=1.1, handleheight=0.9, borderpad=0.1,
-                 labelspacing=0.35, bbox_to_anchor=(1.0, -0.02))
-    tidy(ax[0]); letter(ax[0], "a")
-
-    # b-d: five predictors, three ways of scoring them. The two extra
+    # a-c: five predictors, three ways of scoring them. The two extra
     # learners are the paper's own reference models at the same fixed settings
     # (run_benchmark.py), added so that the public benchmarks carry the same
     # model set as the panels built here.
@@ -901,7 +898,7 @@ def fig7(res, out):
             ("auc_within", "within-target AUROC", None, None),
             ("ef_5", "enrichment at 5%", 1.0, ("bindingdb", "biosnap"))]
     for j, (col, lab, ref, only) in enumerate(MEAS):
-        A = ax[j + 1]
+        A = ax[j]
         is_auc = col.startswith("auc_")
         dss = [d for d in NAMES if not np.isnan(R.loc[(d, "TargetPrior"), col])
                and (only is None or d in only)]
@@ -987,12 +984,41 @@ def fig7(res, out):
             A.legend(frameon=False, fontsize=6.0, loc="upper left", ncol=3,
                      handlelength=1.0, borderpad=0.1, columnspacing=1.0,
                      handletextpad=0.4, bbox_to_anchor=(-0.02, -0.14))
-        tidy(A); letter(A, "bcd"[j])
+        tidy(A); letter(A, "abc"[j])
         print("F7%s  %s" % ("bcd"[j], lab))
         for arm, (v, _) in vals.items():
             print("     %-19s " % arm + "  ".join(
                 "%s %.4f" % (NAMES[d], x_) for d, x_ in zip(dss, v)
                 if not np.isnan(x_)))
+
+    # d: what the pooled metric does to the gap between the prior and the
+    # deep model on BindingDB -- the same two models, two measures.
+    D = ax[3]
+    pri = SUM.loc[("bindingdb", "TargetPrior")]
+    dpn = SUM.loc[("bindingdb", "DrugBAN")]
+    gaps = [("pooled AUROC", float(dpn.auc_pooled - pri.auc_pooled), GREY),
+            ("within-target\nAUROC", float(dpn.auc_within - pri.auc_within),
+             DBLUE)]
+    yy = np.arange(len(gaps))
+    D.barh(yy, [g[1] for g in gaps], 0.40, color=[g[2] for g in gaps],
+           zorder=3)
+    for i, (lab, v, _) in enumerate(gaps):
+        D.annotate("%.3f" % v, xy=(v, i), xytext=(4, 0),
+                   textcoords="offset points", va="center", ha="left",
+                   fontsize=7.4)
+    ratio = gaps[1][1] / gaps[0][1]
+    D.annotate("the pooled metric shrinks\nthe same gap %.1f-fold" % ratio,
+               xy=(0.97, 0.90), xycoords="axes fraction", ha="right",
+               va="top", fontsize=7.8, color=DBLUE, linespacing=1.35)
+    D.set_yticks(yy)
+    D.set_yticklabels([g[0] for g in gaps], fontsize=7.0)
+    D.set_xlim(0, 0.50)
+    D.set_ylim(-0.75, 1.55)
+    D.set_xlabel("DrugBAN minus the target-only prior,\nBindingDB")
+    D.invert_yaxis()
+    print("F7d  BindingDB  pooled gap %.4f  within gap %.4f  ratio %.2f"
+          % (gaps[0][1], gaps[1][1], ratio))
+    tidy(D); letter(D, "d")
 
     save(fig, out, "nc7.png")
 

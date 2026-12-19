@@ -13,7 +13,7 @@ import pandas as pd
 
 MS = os.path.dirname(os.path.abspath(__file__))
 RES = os.environ.get("M2OR_RESULTS",
-                     os.path.join(os.path.dirname(MS), "results"))
+                     "/home/claude/m2or-provenance/results")
 MAIN = open(os.path.join(MS, "main5.tex")).read()
 SI = open(os.path.join(MS, "si4.tex")).read()
 try:
@@ -218,10 +218,30 @@ ok(f"length: main text {main_words} words on the strictest realistic count "
 ok(f"length: abstract {abs_words} words (limit 150)", abs_words <= 150)
 
 # ------------------------------------------------------------------- the figure
-ok("figure: Figure 1 has five lettered panels",
-   all(f"\\textbf{{{c}}}" in MAIN for c in "abcde"))
-ok("figure: the panels renumbered to c and d in the text",
-   has(MAIN, "(Figure~\\ref{fig:decomp}c)") and has(MAIN, "(Figure~\\ref{fig:decomp}d)"))
+ok("figure: seven figures, in order",
+   [m for m in re.findall(r"includegraphics\[width=\\textwidth\]\{(nc\d)\.png\}", MAIN)]
+   == ["nc1", "nc2", "nc3", "nc5", "nc7", "nc8", "nc6"])
+ok("figure: Figure 1 has four lettered panels and no fifth",
+   all(f"\\textbf{{{c}}}" in MAIN for c in "abcd"))
+ok("figure: no reference survives to the deleted panels",
+   not re.search(r"ref\{fig:(nested)\}", MAIN)
+   and not re.search(r"ref\{fig:tasks\}[d-f]", MAIN))
+ok("figure: the merged screening figure is referenced through e",
+   has(MAIN, "(Figure~\\ref{fig:screen}e)"))
+ok("figure: the compression panel is referenced",
+   has(MAIN, "Figure~\\ref{fig:public}d draws"))
+ok("figure: the boundary figure opens on ChEMBL",
+   has(MAIN, "Figure~\\ref{fig:panel}a)") and has(MAIN, "Figure~\\ref{fig:panel}d)"))
+# the BindingDB compression, recomputed rather than trusted
+SUM = pd.read_csv(os.path.join(RES, "public_dti_summary.csv")).set_index(
+    ["dataset", "model"])
+gp = float(SUM.loc[("bindingdb", "DrugBAN"), "auc_pooled"]
+           - SUM.loc[("bindingdb", "TargetPrior"), "auc_pooled"])
+gw = float(SUM.loc[("bindingdb", "DrugBAN"), "auc_within"]
+           - SUM.loc[("bindingdb", "TargetPrior"), "auc_within"])
+check_num("BindingDB: the pooled gap", gp, "%.3f", name="pooled gap")
+check_num("BindingDB: the within-target gap", gw, "%.3f", name="within gap")
+check_num("BindingDB: the compression", gw / gp, "%.1f-fold", name="ratio")
 
 for k, v in counts.items():
     print(f"  main text {v:5d} words  ({k})")

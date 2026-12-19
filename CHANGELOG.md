@@ -456,3 +456,37 @@ Figure 1 gains a schematic; no number, result or analysis changed.
   tight crop, because the schematic is drawn to that width and a crop would
   make LaTeX rescale the data panels' type.
 
+## v46 (2026-12-19)
+
+Eight figures become seven, at the author's direction. No new analysis: every
+panel is a replot of a released table.
+
+- Figure 1 loses its fifth panel. It plotted pooled AUROC against actives per
+  ten assays on M2OR T1 --- the same two axes as the screening figure's first
+  panel --- so the paper showed one scatter twice. Figure 1 now has four
+  panels, and nothing in the text referred to the deleted one.
+- Figure 6's weight panel goes the same way. It bar-charted w for six of the
+  nine panels, with the six values written into the figure code by hand, while
+  Figure 1d plots all nine computed from the tables. The public-benchmark
+  figure keeps its three measure panels and gains the compression panel below.
+- The screening figure and the model-selection figure merge. They were two
+  halves of one argument --- the pooled metric picks a different model, and
+  that choice costs actives --- so they are now one figure of five panels
+  ending on the nested-validation result, which is the paper's only
+  prospective number.
+- The new compression panel draws the BindingDB gap between the target-only
+  prior and DrugBAN in the pooled column and in the within-target one. That
+  6.6-fold difference was previously only a sentence.
+- The closing figure now opens with the ChEMBL kinase panel, moved out of the
+  screening figure, so the paper ends on the conditions under which the two
+  orderings agree rather than on a second inversion.
+- Figure 2 keeps its three task panels; the prior's between-target term across
+  tasks, the receptor-indicator ablation and the two aggregations move to a new
+  Supplementary figure, with the four references to them re-pointed.
+- The main text said the BindingDB pooled gap was 0.062. It is 0.0614894, which
+  prints as 0.061; the ratio to the within-target gap is unchanged at 6.6. The
+  audit now recomputes all three from public_dti_summary.csv.
+- Every figure is written twice from one draw: the 400 dpi PNG the manuscript
+  includes and a vector PDF beside it.
+- Seven figures, 27 panels, 2 tables. Main text 4,999 words.
+
