@@ -218,9 +218,13 @@ ok(f"length: main text {main_words} words on the strictest realistic count "
 ok(f"length: abstract {abs_words} words (limit 150)", abs_words <= 150)
 
 # ------------------------------------------------------------------- the figure
+# the manuscript includes the vector PDFs, so the typeset figures are line art
+inc = re.findall(r"includegraphics\[width=\\textwidth\]\{(nc\d)\.(\w+)\}", MAIN)
 ok("figure: seven figures, in order",
-   [m for m in re.findall(r"includegraphics\[width=\\textwidth\]\{(nc\d)\.png\}", MAIN)]
-   == ["nc1", "nc2", "nc3", "nc5", "nc7", "nc8", "nc6"])
+   [m for m, _ in inc] == ["nc1", "nc2", "nc3", "nc5", "nc7", "nc8", "nc6"])
+ok("figure: every included figure is the vector PDF, and the file is present",
+   all(e == "pdf" for _, e in inc)
+   and all(os.path.exists(os.path.join(MS, m + ".pdf")) for m, _ in inc))
 ok("figure: Figure 1 has four lettered panels and no fifth",
    all(f"\\textbf{{{c}}}" in MAIN for c in "abcd"))
 ok("figure: no reference survives to the deleted panels",
