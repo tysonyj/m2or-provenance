@@ -24,7 +24,10 @@ import numpy as np
 import pandas as pd
 from matplotlib.patches import Patch, Rectangle
 
-FIGW = 7.09                                   # 180 mm, Nature's two-column width
+FIGW = 7.09                      # 180 mm, Nature's two-column width
+# a tight-cropped save adds its margin text to the canvas, so a figure saved
+# that way starts narrower and still lands on the page width
+FIGW_TIGHT = FIGW - 0.12
 DBLUE, LBLUE, RED, GREY, GREEN = ("#1f4e79", "#6fa8dc", "#cc4125",
                                   "#7f7f7f", "#4a7c3f")
 MODELS = ["ReceptorPrior", "Logistic", "HistGB", "RandomForest"]
@@ -32,7 +35,8 @@ SHORT = {"ReceptorPrior": "Target\nprior", "Logistic": "Logistic",
          "HistGB": "Gradient\nboosting", "RandomForest": "Random\nforest"}
 COLOR = {"ReceptorPrior": RED, "Logistic": LBLUE, "HistGB": DBLUE,
          "RandomForest": GREY}
-plt.rcParams.update({"font.size": 8, "axes.labelsize": 8,
+plt.rcParams.update({"pdf.fonttype": 42, "ps.fonttype": 42,
+                     "font.size": 8, "axes.labelsize": 8,
                      "xtick.labelsize": 7.5, "ytick.labelsize": 7.5,
                      "axes.linewidth": 0.8, "font.family": "DejaVu Sans"})
 
@@ -126,12 +130,14 @@ def save(fig, out, name, bbox="tight"):
     The manuscript includes the PNG, which is what the layout checks read;
     the PDF is the editable line art a journal asks for at acceptance. Both
     come from one draw, so they cannot drift apart. Figure 1 carries a
-    rasterised schematic inside its PDF, since that panel is an image.
+    rasterised schematic inside its PDF, since that panel is an image: the
+    vector save is given a dpi so that image is embedded at 600 ppi rather
+    than at the backend default, which would put it below the journal's floor.
     """
     place_letters(fig)
     fig.savefig(os.path.join(out, name), dpi=400, bbox_inches=bbox)
     vec = os.path.join(out, os.path.splitext(name)[0] + ".pdf")
-    fig.savefig(vec, bbox_inches=bbox)
+    fig.savefig(vec, dpi=600, bbox_inches=bbox)
     plt.close(fig)
 
 
@@ -381,12 +387,18 @@ def fig2(res, out):
                 ("auc_between", LBLUE, "between targets"),
                 ("auc_pooled", GREY, "pooled, reported")]):
             v = [S.loc[m, col] if m in S.index else np.nan for m in MODELS]
-            ax[j].bar(x + (i - 1) * 0.27, v, 0.25, color=c, zorder=3,
-                      label=lab if j == 0 else None)
+            # Points on a stem to chance, not bars: the axis cannot start at
+            # zero without hiding every difference, and a bar whose length is
+            # read as the value must not be cut off at 0.25.
+            xs = x + (i - 1) * 0.22
+            ax[j].vlines(xs, 0.5, v, color=c, linewidth=1.1, zorder=3)
+            ax[j].plot(xs, v, "o", markersize=4.2, markerfacecolor=c,
+                       markeredgecolor=c, linestyle="none", zorder=4,
+                       label=lab if j == 0 else None)
         ax[j].axhline(0.5, color="k", ls=":", linewidth=0.9, zorder=2)
         ax[j].set_xticks(x)
         ax[j].set_xticklabels([SHORT[m] for m in MODELS], fontsize=5.9)
-        ax[j].set_ylim(0.25, 0.95)
+        ax[j].set_ylim(0.27, 0.93)
         # the task name sits inside the axes, where it cannot collide with a
         # panel letter or run off the figure
         ax[j].annotate(names[t], xy=(0.5, 0.985), xycoords="axes fraction",
@@ -506,8 +518,8 @@ def fig3(res, out):
     # carrying the headline number given the width of two.
     fig = plt.figure(figsize=(FIGW, 4.75))
     outer = fig.add_gridspec(2, 1, height_ratios=[1.0, 1.06], hspace=0.52,
-                             left=0.112, right=0.985, top=0.945, bottom=0.085)
-    top = outer[0].subgridspec(1, 3, wspace=0.46)
+                             left=0.112, right=0.955, top=0.945, bottom=0.085)
+    top = outer[0].subgridspec(1, 3, wspace=0.56)
     bot = outer[1].subgridspec(1, 2, width_ratios=[1.0, 1.55], wspace=0.34)
     ax = [fig.add_subplot(top[0, 0]), fig.add_subplot(top[0, 1]),
           fig.add_subplot(top[0, 2]), fig.add_subplot(bot[0, 0]),
@@ -563,7 +575,7 @@ def fig3(res, out):
     # c: which model each rule chooses
     print("\nF3c  model chosen by each rule, over 25 outer folds")
     rules = [("pick_pooled", "pooled AUROC"), ("pick_within", "within-target")]
-    labs = [SHORT[m].replace("\n", " ") for m in MODELS]
+    labs = [SHORT[m] for m in MODELS]
     for i, (col, lab) in enumerate(rules):
         counts = [int((N[col] == m).sum()) for m in MODELS]
         ax[2].barh(np.arange(len(MODELS)) + (i - 0.5) * 0.36, counts, 0.33,
@@ -572,9 +584,9 @@ def fig3(res, out):
             "%s %d" % (m, c) for m, c in zip(MODELS, counts)))
     ax[2].set_yticks(range(len(MODELS)))
     ax[2].set_yticklabels(labs, fontsize=6.8)
-    ax[2].set_xlabel("outer folds selecting this model")
-    ax[2].legend(frameon=False, fontsize=6.8, loc="upper center", ncol=2,
-                 bbox_to_anchor=(0.5, -0.19), handlelength=1.1,
+    ax[2].set_xlabel("outer folds selecting it")
+    ax[2].legend(frameon=False, fontsize=6.4, loc="upper center", ncol=2,
+                 bbox_to_anchor=(0.46, -0.19), handlelength=1.0,
                  columnspacing=1.4, borderpad=0.1)
     ax[2].invert_yaxis()
     tidy(ax[2]); letter(ax[2], "c")
@@ -644,7 +656,7 @@ def fig5(res, out):
     C = pd.read_csv(os.path.join(res, "composition_stress_M2OR_T1.csv"))
     CC = pd.read_csv(os.path.join(res, "composition_stress_ChEMBL_T1.csv"))
 
-    fig = plt.figure(figsize=(FIGW, 2.5))
+    fig = plt.figure(figsize=(FIGW_TIGHT, 2.5))
     gs = fig.add_gridspec(1, 3, wspace=0.62, left=0.075, right=0.985,
                           top=0.94, bottom=0.235)
     ax = [fig.add_subplot(gs[0, i]) for i in range(3)]
@@ -737,11 +749,14 @@ def fig6(res, out):
     CD = pd.read_csv(os.path.join(res, "chembl_decomp",
                                   "within_receptor_all.csv"))
 
-    fig = plt.figure(figsize=(FIGW, 2.85))
-    gs = fig.add_gridspec(1, 4, wspace=0.56, left=0.072, right=0.985,
-                          top=0.95, bottom=0.30)
-    ax = [fig.add_subplot(gs[0, i + 1]) for i in range(3)]
+    # two rows rather than four across: at a quarter of the page each panel
+    # was too narrow for its model names and its axis.
+    fig = plt.figure(figsize=(FIGW, 4.45))
+    gs = fig.add_gridspec(2, 2, wspace=0.34, hspace=0.52, left=0.085,
+                          right=0.985, top=0.955, bottom=0.145)
     C = fig.add_subplot(gs[0, 0])
+    ax = [fig.add_subplot(gs[0, 1]), fig.add_subplot(gs[1, 0]),
+          fig.add_subplot(gs[1, 1])]
 
     # a: ChEMBL kinases -- a database we had not touched while designing the
     # method, on the axes of Figure 3a, where the two orderings agree.
@@ -792,16 +807,16 @@ def fig6(res, out):
                                        ("auc_between", LBLUE, "between targets"),
                                        ("auc_pooled", GREY, "pooled")]):
         v = [S.loc[m, col] if m in S.index else np.nan for m in MODELS]
-        ax[1].bar(x + (i - 1) * 0.27, v, 0.25, color=c, zorder=3, label=lab)
+        # points on a stem to chance, as in Figure 2: the axis cannot start at
+        # zero here, and a cut-off bar misreports its own length
+        xs = x + (i - 1) * 0.22
+        ax[1].vlines(xs, 0.5, v, color=c, linewidth=1.1, zorder=3)
+        ax[1].plot(xs, v, "o", markersize=4.2, markerfacecolor=c,
+                   markeredgecolor=c, linestyle="none", zorder=4, label=lab)
     ax[1].axhline(0.5, color="k", ls=":", linewidth=0.9, zorder=2)
     ax[1].set_xticks(x)
-    # one word per model: the panel is a quarter of the page wide
-    TERSE = {"ReceptorPrior": "prior", "Logistic": "logistic",
-             "HistGB": "boosting", "RandomForest": "forest"}
-    ax[1].set_xticklabels([TERSE.get(m, SHORT[m]) for m in MODELS],
-                          fontsize=6.2, rotation=38, ha="right",
-                          rotation_mode="anchor")
-    ax[1].set_ylim(0.45, 0.92)
+    ax[1].set_xticklabels([SHORT[m] for m in MODELS], fontsize=6.4)
+    ax[1].set_ylim(0.47, 0.90)
     ax[1].set_ylabel("AUROC")
     ax[1].legend(frameon=False, fontsize=6.2, loc="upper center",
                  ncol=3, handlelength=0.8, borderpad=0.1, columnspacing=0.9,
@@ -877,7 +892,7 @@ def fig7(res, out):
         print("F7d  %-10s %d eligible screens, mean EF@5%% ceiling %.3f"
               % (ds, len(b), CEIL[ds]))
 
-    fig = plt.figure(figsize=(FIGW, 4.3))
+    fig = plt.figure(figsize=(FIGW_TIGHT, 4.3))
     gs = fig.add_gridspec(2, 2, wspace=0.26, hspace=0.44,
                           left=0.085, right=0.985, top=0.955, bottom=0.095)
     ax = [fig.add_subplot(gs[i // 2, i % 2]) for i in range(4)]
@@ -1034,7 +1049,7 @@ def fig8(res, out):
     PT = pd.read_csv(os.path.join(res, "catalysis_pretrained_summary.csv"), index_col=0)
     MT = pd.read_csv(os.path.join(res, "materials_summary.csv"), index_col=0)
 
-    fig = plt.figure(figsize=(FIGW, 5.0))
+    fig = plt.figure(figsize=(FIGW_TIGHT, 5.0))
     gs = fig.add_gridspec(2, 2, wspace=0.34, hspace=0.52, left=0.085,
                           right=0.985, top=0.95, bottom=0.10)
     ax = [fig.add_subplot(gs[i // 2, i % 2]) for i in range(4)]
