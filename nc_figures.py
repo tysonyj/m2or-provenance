@@ -597,18 +597,20 @@ def fig3(res, out):
     labs = [SHORT[m] for m in MODELS]
     for i, (col, lab) in enumerate(rules):
         counts = [int((N[col] == m).sum()) for m in MODELS]
-        ax[2].barh(np.arange(len(MODELS)) + (i - 0.5) * 0.36, counts, 0.33,
+        ax[2].barh(np.arange(len(MODELS)) + (i - 0.5) * 0.29, counts, 0.26,
                    color=[DBLUE, GREEN][i], zorder=3, label=lab)
         print("     %-14s " % lab + "  ".join(
             "%s %d" % (m, c) for m, c in zip(MODELS, counts)))
     ax[2].set_yticks(range(len(MODELS)))
     ax[2].set_yticklabels(labs, fontsize=6.8)
     ax[2].set_xlabel("outer folds selecting it")
-    # the bars are inverted, so the room for the legend is made below the
-    # last category and the axis is turned over afterwards
-    ax[2].set_ylim(-0.6, len(MODELS) - 0.1)
+    # The pairs are drawn tighter than their category spacing, and the axis
+    # is extended past the first one, which after the flip below is a clear
+    # band across the top. The key goes in that band, inside the axes, rather
+    # than squeezed between the bars and the panel above.
+    ax[2].set_ylim(-1.26, len(MODELS) - 0.68)
     ax[2].legend(frameon=False, fontsize=6.4, loc="upper center", ncol=2,
-                 bbox_to_anchor=(0.5, 1.045), handlelength=0.8,
+                 bbox_to_anchor=(0.5, 1.005), handlelength=0.8,
                  handletextpad=0.35, columnspacing=0.7, borderpad=0.1)
     ax[2].invert_yaxis()
     tidy(ax[2]); letter(ax[2], "c")
