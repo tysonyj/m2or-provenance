@@ -533,9 +533,9 @@ def fig3(res, out):
     # carrying the headline number given the width of two.
     fig = plt.figure(figsize=(FIGW, 4.75))
     outer = fig.add_gridspec(2, 1, height_ratios=[1.0, 1.06], hspace=0.52,
-                             left=0.112, right=0.955, top=0.945, bottom=0.085)
+                             left=0.104, right=0.955, top=0.945, bottom=0.085)
     # panel b carries the longest tick labels of the three
-    RATIOS, WSP = [1.0, 1.22, 1.0], 0.52      # b carries the longest labels
+    RATIOS, WSP = [1.0, 1.14, 1.12], 0.46     # b and c carry keys above them
     top = outer[0].subgridspec(1, 3, wspace=WSP, width_ratios=RATIOS)
     bot = outer[1].subgridspec(1, 3, wspace=WSP, width_ratios=RATIOS)
     ax = [fig.add_subplot(top[0, 0]), fig.add_subplot(top[0, 1]),
@@ -550,7 +550,9 @@ def fig3(res, out):
     for m in MODELS:
         print("     %-14s pooled %.3f  actives/10 assays %.2f" % (m, pooled[m], h[m]))
     ax[0].set_xlabel("pooled AUROC")
-    ax[0].set_ylabel("actives per ten assays")
+    # two lines, as in d: rotated, a second line widens the label block, and
+    # matching them puts both rows' labels and letters on the same left edge
+    ax[0].set_ylabel("actives per\nten assays")
     ax[0].annotate("M2OR", xy=(0.03, 0.985),
                    xycoords="axes fraction", ha="left", va="top",
                    fontsize=7.6)
@@ -584,7 +586,7 @@ def fig3(res, out):
     ax[1].set_xticklabels([v[0] for v in variants], fontsize=6.8)
     ax[1].set_ylabel("actives per ten assays")
     ax[1].set_ylim(0, 3.45)
-    ax[1].legend(frameon=False, fontsize=6.8, loc="upper center", ncol=2,
+    ax[1].legend(frameon=False, fontsize=6.6, loc="upper center", ncol=2,
                  bbox_to_anchor=(0.5, 1.03), handlelength=1.1, borderpad=0.1,
                  columnspacing=1.0)
     tidy(ax[1]); letter(ax[1], "b")
@@ -606,8 +608,8 @@ def fig3(res, out):
     # last category and the axis is turned over afterwards
     ax[2].set_ylim(-0.6, len(MODELS) - 0.1)
     ax[2].legend(frameon=False, fontsize=6.4, loc="upper center", ncol=2,
-                 bbox_to_anchor=(0.5, 1.04), handlelength=1.0,
-                 columnspacing=1.4, borderpad=0.1)
+                 bbox_to_anchor=(0.5, 1.045), handlelength=0.8,
+                 handletextpad=0.35, columnspacing=0.7, borderpad=0.1)
     ax[2].invert_yaxis()
     tidy(ax[2]); letter(ax[2], "c")
 
@@ -1097,9 +1099,6 @@ def fig7(res, out):
                    textcoords="offset points", va="center", ha="left",
                    fontsize=7.4)
     ratio = gaps[1][1] / gaps[0][1]
-    D.annotate("the pooled metric shrinks\nthe same gap %.1f-fold" % ratio,
-               xy=(0.97, 0.90), xycoords="axes fraction", ha="right",
-               va="top", fontsize=7.8, color=DBLUE, linespacing=1.35)
     D.set_yticks(yy)
     D.set_yticklabels([g[0] for g in gaps], fontsize=7.0)
     D.set_xlim(0, 0.50)
@@ -1139,31 +1138,26 @@ def fig8(res, out):
                                        shrinkA=3, shrinkB=3), zorder=3)
         ax[0].scatter([sp.pooled], [sp.found], s=22, facecolor="white",
                       edgecolor=c, linewidth=1.1, zorder=4)
-        ax[0].scatter([rl.pooled], [rl.found], s=26, color=c, zorder=4,
-                      label=m)
+        ax[0].scatter([rl.pooled], [rl.found], s=26, color=c, zorder=4)
+        ax[0].annotate(m + ", relaxed", xy=(rl.pooled, rl.found),
+                       xytext=(7, 2 if m.startswith("EqV2") else -8),
+                       textcoords="offset points", ha="left", fontsize=6.3,
+                       color=c)
         print("     %-10s single-point pooled %.4f found %.3f -> relaxed pooled "
               "%.4f found %.3f" % (m, sp.pooled, sp.found, rl.pooled, rl.found))
     pr = RS.loc["System prior"]
     ax[0].scatter([pr.pooled], [pr.found], s=30, color=PRIOR, marker="D",
-                  zorder=4, label="system prior")
-    ax[0].annotate("single-point\n(the two nearly coincide)", xy=(sp.pooled, sp.found),
+                  zorder=4)
+    ax[0].annotate("system prior", xy=(pr.pooled, pr.found), xytext=(0, 6),
+                   textcoords="offset points", ha="center", fontsize=6.3,
+                   color=PRIOR)
+    ax[0].annotate("single-point", xy=(sp.pooled, sp.found),
                    xytext=(8, -4), textcoords="offset points", ha="left",
                    va="center", fontsize=6.3, color="#555555")
     print("     prior pooled %.4f found %.3f" % (pr.pooled, pr.found))
     ax[0].set_xlabel("pooled AUROC")
     ax[0].set_ylabel("successes per ten DFT calls")
     ax[0].set_xlim(0.55, 0.84)
-    # one key for the whole panel: a colour for each model, then the marker
-    # fill, which is what separates the two ends of every arrow
-    h, lb = ax[0].get_legend_handles_labels()
-    h += [Line2D([], [], marker="o", linestyle="none", markersize=4.6,
-                 markerfacecolor="white", markeredgecolor="#555555"),
-          Line2D([], [], marker="o", linestyle="none", markersize=4.6,
-                 color="#555555")]
-    lb += ["single-point", "relaxed"]
-    ax[0].legend(h, lb, frameon=False, fontsize=6.0, loc="upper right",
-                 bbox_to_anchor=(1.02, 0.84), handlelength=1.0,
-                 borderpad=0.1, labelspacing=0.3)
     tidy(ax[0]); letter(ax[0], "a")
 
     # b: the change from relaxation, within against pooled, with D
