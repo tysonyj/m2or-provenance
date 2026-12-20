@@ -211,14 +211,14 @@ def fig1(res, out):
     print("\nF1   %d of %d fold-model rows have both terms defined"
           % (len(M), n_all))
 
-    # Panels a and b are a schematic, drawn as vector art in scheme.svg and
+    # Panels a to d are a schematic, drawn as vector art in scheme.svg and
     # rendered to scheme.png by make_scheme.py; every number it prints is
     # computed there from the same three groups a reader can count.  It is
     # placed as an image so that the whole of Figure 1 stays one file.
     sch = plt.imread(os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                   "scheme.png"))
-    SCH_H = 136.0 / 72.0                       # inches, scheme.svg's height
-    DATA_H = 2.58                              # inches, the data row
+    SCH_H = 250.0 / 72.0                       # inches, scheme.svg's height
+    DATA_H = 2.42                              # inches, the data row
     H = SCH_H + DATA_H
     fig = plt.figure(figsize=(FIGW, H))
     top = fig.add_gridspec(1, 1, left=0.0, right=1.0,
@@ -227,71 +227,18 @@ def fig1(res, out):
     S.imshow(sch, interpolation="antialiased")
     S.set_axis_off()
     # the data row keeps the margins it had when it was a figure of its own
-    bot = fig.add_gridspec(1, 3, wspace=0.46, left=0.072, right=0.978,
+    bot = fig.add_gridspec(1, 2, wspace=0.34, left=0.142, right=0.978,
                            top=0.88 * DATA_H / H, bottom=0.235 * DATA_H / H,
-                           width_ratios=[1.0, 1.12, 1.0])
-    ax = [fig.add_subplot(bot[0, i]) for i in range(3)]
+                           width_ratios=[1.12, 1.0])
+    ax = [fig.add_subplot(bot[0, i]) for i in range(2)]
 
-    # a: the two kinds of pair, drawn to scale on T1, with the left edge of
-    # the bar magnified so that a 0.33% sliver is visible at all. Two stacked
-    # bars and a wedge between them: the upper bar is the whole pair budget,
-    # the lower is its leftmost one per cent.
+    # The T1 weight is still needed by the scatter below; the two kinds of
+    # pair it counts are now drawn in the schematic rather than plotted.
     t1 = M[M.task == "T1"]
     w1 = float((t1.pairs_within / (t1.pairs_within + t1.pairs_between)).mean())
-    ZOOM = 0.01                                   # the window the lower bar shows
-    print("\nF1a  T1 mean within-pair share %.5f" % w1)
-    A = ax[0]
-    A.set_xlim(-0.015, 1.015); A.set_ylim(0, 1)
-    A.set_xticks([]); A.set_yticks([])
-    for sp in A.spines.values():
-        sp.set_visible(False)
+    print("\nF1   T1 mean within-pair share %.5f" % w1)
 
-    TOP_Y, BOT_Y, H = 0.66, 0.24, 0.17
-    # the whole budget
-    A.add_patch(Rectangle((0, TOP_Y), 1, H, facecolor=LBLUE, alpha=0.45,
-                          edgecolor="none", zorder=3))
-    A.add_patch(Rectangle((0, TOP_Y), max(w1, 0.004), H, facecolor=RED,
-                          edgecolor="none", zorder=4))
-    # the wedge from the magnified window to the lower bar
-    A.add_patch(plt.Polygon([(0, TOP_Y), (ZOOM, TOP_Y),
-                             (1, BOT_Y + H), (0, BOT_Y + H)],
-                            closed=True, facecolor="#000000", alpha=0.055,
-                            edgecolor="none", zorder=1))
-    # the same bar, horizontal axis expanded 100-fold
-    A.add_patch(Rectangle((0, BOT_Y), 1, H, facecolor=LBLUE, alpha=0.45,
-                          edgecolor="none", zorder=3))
-    A.add_patch(Rectangle((0, BOT_Y), w1 / ZOOM, H, facecolor=RED,
-                          edgecolor="none", zorder=4))
-    # a hairline scale above the whole-budget bar and below the magnified one,
-    # so that neither rule falls inside the wedge
-    def rule(y, right, va, dy):
-        A.plot([0, 1], [y, y], color="#b0b0b0", lw=0.7, zorder=2,
-               clip_on=False)
-        for xt in (0, 1):
-            A.plot([xt, xt], [y, y + dy], color="#b0b0b0", lw=0.7, zorder=2,
-                   clip_on=False)
-        A.annotate("0", xy=(0, y + 1.7 * dy), fontsize=6.5, ha="center",
-                   va=va, color="#666666")
-        A.annotate(right, xy=(1, y + 1.7 * dy), fontsize=6.5, ha="right",
-                   va=va, color="#666666")
-    rule(TOP_Y + H + 0.035, "all pairs", "bottom", 0.023)
-    rule(BOT_Y - 0.035, "the leftmost 1 per cent", "top", -0.023)
-
-    # Both labels are centred in the stretch of bar they describe and then
-    # shrunk until they fit it, so neither can run over an edge.
-    t_top = A.annotate("between targets,  $1-w$ = %.4f" % (1 - w1),
-                       xy=(0.5, TOP_Y + H / 2), ha="center", va="center",
-                       fontsize=7.4, color="#17365d", zorder=5)
-    shrink_to_fit(t_top, A, 0.02, 0.98)
-    lo = w1 / ZOOM
-    t_bot = A.annotate("within a target,  $w$ = %.4f" % w1,
-                       xy=((lo + 1) / 2, BOT_Y + H / 2), ha="center",
-                       va="center", fontsize=7.4, color="#8a2b19", zorder=5)
-    shrink_to_fit(t_bot, A, lo + 0.02, 0.98)
-    A.set_xlabel("pairs of an M2OR T1 test fold", labelpad=2)
-    letter(A, "c")
-
-    # b: the weight on every panel in the paper, ours and those built by other
+    # e: the weight on every panel in the paper, ours and those built by other
     # groups. This is the figure's claim: a reader cannot tell from a published
     # AUROC how little of it is the within-target term, and this says how little.
     # The two non-molecular panels are read from the released table rather than
@@ -309,29 +256,29 @@ def fig1(res, out):
               ("BioSNAP", 0.0004, LBLUE), ("Human", 0.0004, LBLUE),
               ("Matbench", w_mb, GREEN)]
     yy = np.arange(len(panels))
-    ax[1].barh(yy, [p[1] for p in panels], 0.70,
+    ax[0].barh(yy, [p[1] for p in panels], 0.70,
                color=[p[2] for p in panels], zorder=3)
     for i, (nm, v, _) in enumerate(panels):
-        ax[1].annotate(("%.2f%%" if v >= 1e-4 else "%.4f%%") % (100 * v),
+        ax[0].annotate(("%.2f%%" if v >= 1e-4 else "%.4f%%") % (100 * v),
                        xy=(v, i), xytext=(4, 0),
                        textcoords="offset points", fontsize=6.1,
                        va="center", ha="left")
-        print("F1b  %-20s w = %.4f" % (nm, v))
-    ax[1].set_yticks(yy)
-    ax[1].set_yticklabels([p[0] for p in panels], fontsize=6.1)
-    ax[1].set_xscale("log")
-    ax[1].set_xlim(1.5e-5, 2.2)
-    ax[1].set_xlabel("$w$, within-group pair share")
-    ax[1].invert_yaxis()
-    ax[1].legend(handles=[Patch(facecolor=GREY, label="built here"),
+        print("F1e  %-20s w = %.4f" % (nm, v))
+    ax[0].set_yticks(yy)
+    ax[0].set_yticklabels([p[0] for p in panels], fontsize=6.1)
+    ax[0].set_xscale("log")
+    ax[0].set_xlim(1.5e-5, 2.2)
+    ax[0].set_xlabel("$w$, within-group pair share")
+    ax[0].invert_yaxis()
+    ax[0].legend(handles=[Patch(facecolor=GREY, label="built here"),
                           Patch(facecolor=LBLUE, label="built by others"),
                           Patch(facecolor=GREEN, label="beyond molecules")],
                  loc="lower right", bbox_to_anchor=(1.06, 0.0), fontsize=5.8, frameon=False,
                  handlelength=1.0, handleheight=0.8, borderpad=0.1,
                  labelspacing=0.22)
-    tidy(ax[1]); letter(ax[1], "d")
+    tidy(ax[0]); letter(ax[0], "e")
 
-    # e: the weight and the prior's own strength are different quantities.
+    # f: the weight and the prior's own strength are different quantities.
     # A reader who knows the literature on target prior bias will ask whether
     # w is just that bias under another name. It is not: BioSNAP and Human
     # carry the same w to the precision shown and their target-only priors
@@ -352,10 +299,10 @@ def fig1(res, out):
     ch = CH[CH.task == "T1"] if "task" in CH.columns else CH
     pts.append(("ChEMBL", float(ch.frac_pairs_within.mean()),
                 float(ch[ch.model == "ReceptorPrior"].auc_pooled.mean())))
-    E = ax[2]
+    E = ax[1]
     for nm, wv, pv in pts:
         E.scatter([wv], [pv], s=30, color=DBLUE, zorder=4, linewidth=0)
-        print("F1e  %-10s w = %.5f  target-only prior pooled AUROC = %.3f"
+        print("F1f  %-10s w = %.5f  target-only prior pooled AUROC = %.3f"
               % (nm, wv, pv))
     # Human is the leftmost point and BindingDB the next one up, so Human's
     # label goes to its left or the two run together
@@ -381,7 +328,7 @@ def fig1(res, out):
     E.set_ylim(0.70, 0.97)
     E.set_xlabel("$w$, within-group pair share")
     E.set_ylabel("target-only prior,\npooled AUROC")
-    tidy(E); letter(E, "e")
+    tidy(E); letter(E, "f")
 
     save(fig, out, "nc1.png", bbox=None)
 

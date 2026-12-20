@@ -228,8 +228,8 @@ ok("figure: seven figures, in order",
 ok("figure: every included figure is the vector PDF, and the file is present",
    all(e == "pdf" for _, e in inc)
    and all(os.path.exists(os.path.join(MS, m + ".pdf")) for m, _ in inc))
-ok("figure: Figure 1 has five lettered panels",
-   all(f"\\textbf{{{c}}}" in MAIN for c in "abcde"))
+ok("figure: Figure 1 has six lettered panels",
+   all(f"\\textbf{{{c}}}" in MAIN for c in "abcdef"))
 ok("figure: no reference survives to the deleted panels",
    not re.search(r"ref\{fig:(nested)\}", MAIN)
    and not re.search(r"ref\{fig:tasks\}[d-f]", MAIN))

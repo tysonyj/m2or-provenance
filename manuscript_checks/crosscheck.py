@@ -240,7 +240,7 @@ if pd is not None and os.path.isdir(RES):
 
 if pd is not None and os.path.isdir(RES):
     N += 1
-    # Figure 1e: the two weights are alike at four decimals, not equal
+    # Figure 1f: the two weights are alike at four decimals, not equal
     pdd = pd.read_csv(os.path.join(RES, "public_dti_decomposition.csv"))
     pdd = pdd[pdd.split == "random"].set_index(["dataset", "model"])
     wb = float(pdd.loc[("biosnap", "TargetPrior"), "w"])
@@ -252,7 +252,7 @@ if pd is not None and os.path.isdir(RES):
             and "similar $w$" in src and f"{gap:.3f}" == "0.088"
             and flat("0.00044 and 0.00036") in MAINF
             and flat(f"differ by {gap:.3f} in pooled AUROC") in MAINF):
-        FAIL.append("Figure 1e must call the two weights similar, not the "
+        FAIL.append("Figure 1f must call the two weights similar, not the "
                     f"same: {wb:.5f} against {wh:.5f}, priors {gap:.4f} apart")
 
     N += 1
