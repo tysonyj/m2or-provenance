@@ -211,21 +211,36 @@ def fig1(res, out):
     print("\nF1   %d of %d fold-model rows have both terms defined"
           % (len(M), n_all))
 
-    # Panels a to d are a schematic, drawn as vector art in scheme.svg and
-    # rendered to scheme.png by make_scheme.py; every number it prints is
-    # computed there from the same three groups a reader can count.  It is
-    # placed as an image so that the whole of Figure 1 stays one file.
-    sch = plt.imread(os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                  "scheme.png"))
-    SCH_H = 250.0 / 72.0                       # inches, scheme.svg's height
+    # Panels a to d are the schematic artwork supplied for this figure,
+    # placed as images.  Each keeps its own aspect ratio and is centred in
+    # its half of the row, so the four are laid out 2 by 2 above the measured
+    # panels and the whole of Figure 1 stays one file.
+    HERE = os.path.dirname(os.path.abspath(__file__))
+    PANELS = [plt.imread(os.path.join(HERE, "scheme_panels", "t_%s.png" % c))
+              for c in "abcd"]
+    ASP = [p.shape[1] / p.shape[0] for p in PANELS]
+    MARG, GAPX, GAPY, HEAD = 0.02, 0.10, 0.16, 0.17     # inches
+    CELLW = (FIGW - 2 * MARG - GAPX) / 2.0
+    ROWH = [max(CELLW / ASP[0], CELLW / ASP[1]),
+            max(CELLW / ASP[2], CELLW / ASP[3])]
+    SCH_H = HEAD + ROWH[0] + GAPY + HEAD + ROWH[1]
     DATA_H = 2.42                              # inches, the data row
     H = SCH_H + DATA_H
     fig = plt.figure(figsize=(FIGW, H))
-    top = fig.add_gridspec(1, 1, left=0.0, right=1.0,
-                           top=1.0, bottom=1.0 - SCH_H / H)
-    S = fig.add_subplot(top[0, 0])
-    S.imshow(sch, interpolation="antialiased")
-    S.set_axis_off()
+    for k, img in enumerate(PANELS):
+        r, c = divmod(k, 2)
+        w = CELLW
+        h = w / ASP[k]
+        x = MARG + c * (CELLW + GAPX)
+        ytop = H - (HEAD + r * (ROWH[0] + GAPY + HEAD))
+        if r == 1:
+            ytop = H - (HEAD + ROWH[0] + GAPY + HEAD)
+        y = ytop - ROWH[r] + (ROWH[r] - h)      # top-aligned inside the row
+        S = fig.add_axes([x / FIGW, (y) / H, w / FIGW, h / H])
+        S.imshow(img, interpolation="antialiased")
+        S.set_axis_off()
+        fig.text((x - 0.0) / FIGW, (ytop + 0.02) / H, "abcd"[k],
+                 fontsize=10, fontweight="bold", va="bottom", ha="left")
     # the data row keeps the margins it had when it was a figure of its own
     bot = fig.add_gridspec(1, 2, wspace=0.34, left=0.142, right=0.978,
                            top=0.88 * DATA_H / H, bottom=0.235 * DATA_H / H,
