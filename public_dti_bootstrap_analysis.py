@@ -9,6 +9,25 @@ import itertools
 import numpy as np
 import pandas as pd
 
+# A tie is not an inversion. Writing the test as (d > 0) != (dpo > 0) makes a
+# zero difference count as "negative", so a replicate where two models score
+# identically on a screening measure was recorded as inverted whenever the
+# pooled difference was positive, and as not inverted whenever it was
+# negative -- the verdict then depended on which model was named first. Ties
+# are common here: two tree ensembles can return the same actives per ten
+# assays on every resampled target set. The screening measures are means over
+# a small number of screens, so exact equality is meaningful and is tested
+# against a tolerance rather than by ==.
+EPS = 1e-12
+
+
+def inverted(d_screen, d_pooled):
+    """True where the two differences are opposite in sign, ties excluded."""
+    d_screen = np.asarray(d_screen, dtype=float)
+    d_pooled = np.asarray(d_pooled, dtype=float)
+    return (((d_screen > EPS) & (d_pooled < -EPS))
+            | ((d_screen < -EPS) & (d_pooled > EPS)))
+
 B = pd.read_csv("results/public_dti_bootstrap.csv")
 P = pd.read_csv("results/public_dti_nine.csv")          # five-seed means
 # The bootstrap is conditional on ONE fitted instance of each model, so its
@@ -25,23 +44,27 @@ for ds, g in B.groupby("dataset"):
     for a, b in itertools.combinations(models, 2):
         dwi_pt = pt.loc[a, "auc_within"] - pt.loc[b, "auc_within"]
         dbe_pt = pt.loc[a, "auc_between"] - pt.loc[b, "auc_between"]
-        predicted = (dwi_pt > 0) != (dbe_pt > 0)
+        predicted = bool(inverted(dwi_pt, dbe_pt))
         A, Bb = piv[a], piv[b]
         dwi = (A["auc_within"] - Bb["auc_within"]).to_numpy()
         dpo = (A["auc_pooled"] - Bb["auc_pooled"]).to_numpy()
         # sign stability of the two terms that drive the prediction
-        pred_rep = (dwi > 0) != ((A["auc_between"] - Bb["auc_between"]) > 0)
+        pred_rep = inverted(dwi, A["auc_between"] - Bb["auc_between"])
         # stability is agreement with the point-estimate prediction, so a pair
         # predicted NOT to invert is stable when the two signs keep agreeing
         pred_frac = float(np.mean(pred_rep == predicted))
         for k in MEAS:
             d = (A[k] - Bb[k]).to_numpy()
-            inv = (d > 0) != (dpo > 0)
+            inv = inverted(d, dpo)
             lo, hi = np.percentile(d, [2.5, 97.5])
-            obs = (pt.loc[a, k] - pt.loc[b, k] > 0) != (pt.loc[a, "auc_pooled"] - pt.loc[b, "auc_pooled"] > 0)
+            obs = bool(inverted(pt.loc[a, k] - pt.loc[b, k],
+                                pt.loc[a, "auc_pooled"]
+                                - pt.loc[b, "auc_pooled"]))
             rows.append(dict(dataset=ds, model_a=a, model_b=b, measure=k,
                              predicted=predicted, observed_inverted=obs,
                              frac_inverted=float(inv.mean()),
+                             frac_tied=float(np.mean((np.abs(d) <= EPS)
+                                                     | (np.abs(dpo) <= EPS))),
                              pred_sign_stable=pred_frac,
                              delta_five_seed=pt.loc[a, k] - pt.loc[b, k],
                              delta_one_fit=float(np.mean(d)),

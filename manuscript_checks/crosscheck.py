@@ -284,6 +284,66 @@ if pd is not None and os.path.isdir(RES):
                     "pairs are over %d predictors; the SI must say which is "
                     "which" % (len(mods), t67, len(mm)))
 
+if pd is not None and os.path.isdir(RES):
+    N += 1
+    # Ties are not inversions. The released pair table must carry the tie
+    # share, the code must use the tolerance rule, and the pair-level counts
+    # the SI reports must be the same under either rule -- which is what makes
+    # the correction safe to describe as changing no reported number.
+    bs = open("/home/claude/m2or-provenance/"
+              "public_dti_bootstrap_analysis.py").read()
+    bp = pd.read_csv(os.path.join(RES, "public_dti_bootstrap_pairs.csv"))
+    rule = pd.read_csv(os.path.join(RES, "public_dti_rule.csv"))
+    inv = rule[rule.observed].set_index(["dataset", "model_a", "model_b"])
+    rep = bp.groupby(["dataset", "model_a", "model_b"]).frac_inverted.max()
+    r = rep.reindex(inv.index)
+    nf = rep.reindex(inv[~inv.has_forest].index)
+    if not ("def inverted(d_screen, d_pooled):" in bs
+            and "inv = (d > 0) != (dpo > 0)" not in bs
+            and "frac_tied" in bp.columns
+            and len(inv) == 27 and int(rule.agree.sum()) == 68
+            and int((r >= 0.95).sum()) == 18 and int((r >= 0.50).sum()) == 27
+            and len(nf) == 19 and int((nf >= 0.95).sum()) == 12
+            and flat("Ties are not inversions") in SIF):
+        FAIL.append("the bootstrap must exclude ties and the SI must say so; "
+                    f"{len(inv)} inverting pairs, {int((r >= 0.95).sum())} at "
+                    f"95 per cent, {int(rule.agree.sum())} of 72 agreeing")
+
+    N += 1
+    # the three statistics of one quantity, each named where it is used
+    swx = pd.read_csv(os.path.join(RES, "public_dti_seed_sweep.csv"))
+    swx = swx[(swx.split == "random") & (swx.dataset == "bindingdb")
+              & (swx.model == "MorganHistGB")]
+    bsx = pd.read_csv(os.path.join(RES, "public_dti_bootstrap.csv"))
+    bsx = bsx[(bsx.dataset == "bindingdb") & (bsx.model == "MorganHistGB")]
+    dcx = pd.read_csv(os.path.join(RES, "public_dti_decomposition.csv"))
+    one = float(dcx[(dcx.dataset == "bindingdb") & (dcx.split == "random")
+                    & (dcx.model == "MorganHistGB")].ef_5.iloc[0])
+    boot, five = float(bsx.ef_5.mean()), float(swx.ef_5.mean())
+    want = flat(f"EF@5\\% is {one:.3f} on the released")
+    if not (f"{one:.3f}" == "2.913" and f"{boot:.3f}" == "2.922"
+            and f"{five:.3f}" == "2.491" and want in SIF
+            and flat(f"they are {one:.3f}, {boot:.3f} and {five:.3f}") in SIF):
+        FAIL.append("the SI must name all three statistics of the BindingDB "
+                    f"booster's EF@5%%: {one:.3f} on the test set, {boot:.3f} "
+                    f"as a replicate mean, {five:.3f} over five seeds")
+
+if pd is not None and os.path.isdir(RES):
+    N += 1
+    # the abstract's score-offset range, recomputed from the released table
+    so = pd.read_csv(os.path.join(RES, "score_offset_M2OR_T1.csv"))
+    so = so[so.model == "HistGB"]
+    lo, hi = float(so.auc_worst.mean()), float(so.auc_best.mean())
+    if not (f"{lo:.3f}" == "0.098" and f"{hi:.3f}" == "0.903"
+            and flat(f"moves pooled AUROC from {lo:.3f} to {hi:.3f}") in MAINF):
+        FAIL.append(f"the abstract must carry the offset range {lo:.3f} to "
+                    f"{hi:.3f} with the within-target rankings held fixed")
+
+nowhere("the superseded single-seed claim for Table S8",
+        r"a single run on a single released split", "si")
+nowhere("AdsorbML described by one protocol only",
+        r"instead runs a DFT single point on the ML-relaxed structure")
+
 # the title, identical in all three documents
 TITLE = "Composition-dependent decoupling of pooled AUROC from scientific screening utility"
 N += 1

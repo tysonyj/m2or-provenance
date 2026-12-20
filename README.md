@@ -3,7 +3,7 @@
 A three-task benchmark for olfactory receptor activity prediction, with fixed
 folds, an enforced leakage audit and per-fold uncertainty.
 
-[![DOI](https://zenodo.org/badge/DOI/REPLACE_WITH_ZENODO_DOI.svg)](https://doi.org/REPLACE_WITH_ZENODO_DOI)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.24297844.svg)](https://doi.org/10.5281/zenodo.24297844)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
 | Task | Split | Question |
