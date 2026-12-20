@@ -159,7 +159,7 @@ ok("SECOM: the text says so", has(MAIN, "SECOM no resolved inversion"))
 
 # ------------------------------------------------- wording fixed in v42 to v45
 for phrase in [
-        "19 of 20 energy-trained",
+        "19 of 20 checkpoints\ntrained with an energy term",
         "nearly",                       # SchNet-200k, in the SI
         "lowest reference\nDFT-relaxed energy available for that system",
         "not a proven global minimum",
@@ -225,8 +225,8 @@ ok("figure: seven figures, in order",
 ok("figure: every included figure is the vector PDF, and the file is present",
    all(e == "pdf" for _, e in inc)
    and all(os.path.exists(os.path.join(MS, m + ".pdf")) for m, _ in inc))
-ok("figure: Figure 1 has four lettered panels and no fifth",
-   all(f"\\textbf{{{c}}}" in MAIN for c in "abcd"))
+ok("figure: Figure 1 has five lettered panels",
+   all(f"\\textbf{{{c}}}" in MAIN for c in "abcde"))
 ok("figure: no reference survives to the deleted panels",
    not re.search(r"ref\{fig:(nested)\}", MAIN)
    and not re.search(r"ref\{fig:tasks\}[d-f]", MAIN))

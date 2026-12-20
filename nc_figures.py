@@ -218,7 +218,7 @@ def fig1(res, out):
     sch = plt.imread(os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                   "scheme.png"))
     SCH_H = 136.0 / 72.0                       # inches, scheme.svg's height
-    DATA_H = 2.45                              # inches, the data row as before
+    DATA_H = 2.58                              # inches, the data row
     H = SCH_H + DATA_H
     fig = plt.figure(figsize=(FIGW, H))
     top = fig.add_gridspec(1, 1, left=0.0, right=1.0,
@@ -227,9 +227,10 @@ def fig1(res, out):
     S.imshow(sch, interpolation="antialiased")
     S.set_axis_off()
     # the data row keeps the margins it had when it was a figure of its own
-    bot = fig.add_gridspec(1, 2, wspace=0.42, left=0.075, right=0.972,
-                           top=0.88 * DATA_H / H, bottom=0.21 * DATA_H / H)
-    ax = [fig.add_subplot(bot[0, i]) for i in range(2)]
+    bot = fig.add_gridspec(1, 3, wspace=0.46, left=0.072, right=0.978,
+                           top=0.88 * DATA_H / H, bottom=0.235 * DATA_H / H,
+                           width_ratios=[1.0, 1.12, 1.0])
+    ax = [fig.add_subplot(bot[0, i]) for i in range(3)]
 
     # a: the two kinds of pair, drawn to scale on T1, with the left edge of
     # the bar magnified so that a 0.33% sliver is visible at all. Two stacked
@@ -329,6 +330,56 @@ def fig1(res, out):
                  handlelength=1.0, handleheight=0.8, borderpad=0.1,
                  labelspacing=0.22)
     tidy(ax[1]); letter(ax[1], "d")
+
+    # e: the weight and the prior's own strength are different quantities.
+    # A reader who knows the literature on target prior bias will ask whether
+    # w is just that bias under another name. It is not: BioSNAP and Human
+    # carry the same w to the precision shown and their target-only priors
+    # differ by 0.09 pooled AUROC, while BindingDB has four times BioSNAP's w
+    # and the strongest prior of the four.
+    PD = pd.read_csv(os.path.join(res, "public_dti_decomposition.csv"))
+    PD = PD[PD.split == "random"]
+    pts = []
+    for ds, nice in [("bindingdb", "BindingDB"), ("biosnap", "BioSNAP"),
+                     ("human", "Human")]:
+        g = PD[PD.dataset == ds]
+        pts.append((nice, float(g.w.iloc[0]),
+                    float(g[g.model == "TargetPrior"].auc_pooled.iloc[0])))
+    pts.append(("M2OR", w1,
+                float(t1[t1.model == "ReceptorPrior"].auc_pooled.mean())))
+    CH = pd.read_csv(os.path.join(res, "chembl_decomp",
+                                  "within_receptor_all.csv"))
+    ch = CH[CH.task == "T1"] if "task" in CH.columns else CH
+    pts.append(("ChEMBL", float(ch.frac_pairs_within.mean()),
+                float(ch[ch.model == "ReceptorPrior"].auc_pooled.mean())))
+    E = ax[2]
+    for nm, wv, pv in pts:
+        E.scatter([wv], [pv], s=30, color=DBLUE, zorder=4, linewidth=0)
+        print("F1e  %-10s w = %.5f  target-only prior pooled AUROC = %.3f"
+              % (nm, wv, pv))
+    # Human is the leftmost point and BindingDB the next one up, so Human's
+    # label goes to its left or the two run together
+    OFF = {"BindingDB": (5, 3, "left"), "BioSNAP": (6, -9, "left"),
+           "Human": (0, 7, "center"), "M2OR": (5, -9, "left"),
+           "ChEMBL": (-4, 5, "right")}
+    for nm, wv, pv in pts:
+        dx, dy, ha = OFF[nm]
+        E.annotate(nm, xy=(wv, pv), xytext=(dx, dy),
+                   textcoords="offset points", fontsize=6.2, ha=ha,
+                   color="#444444")
+    same = [p for p in pts if p[0] in ("BioSNAP", "Human")]
+    E.plot([p[1] for p in same], [p[2] for p in same], color=RED,
+           linewidth=1.0, zorder=3)
+    E.annotate("same $w$,\n0.09 apart", xy=(np.mean([p[1] for p in same]),
+                                            np.mean([p[2] for p in same])),
+               xytext=(9, 0), textcoords="offset points", fontsize=6.2,
+               ha="left", va="center", color=RED, linespacing=1.3)
+    E.set_xscale("log")
+    E.set_xlim(1.4e-4, 0.3)
+    E.set_ylim(0.70, 0.97)
+    E.set_xlabel("$w$, within-group pair share")
+    E.set_ylabel("target-only prior,\npooled AUROC")
+    tidy(E); letter(E, "e")
 
     save(fig, out, "nc1.png", bbox=None)
 
@@ -612,30 +663,31 @@ def fig3(res, out):
     # e: per-repeat paired differences -- five points per measure
     from scipy import stats
     print("F3e  per-repeat paired differences (within minus pooled)")
+    # Each measure is on its own scale, so the advantage is shown as a
+    # percentage. The repeat is the unit of inference throughout this paper,
+    # so the percentage is formed inside each repeat and the five ratios are
+    # what is plotted and summarised, exactly as Methods defines it. Dividing
+    # the mean paired difference by the grand pooled mean instead would hold
+    # the denominator fixed and give a different interval.
+    def repeat_ratio(col):
+        g = N.groupby("repeat")
+        w = g["within_" + col].mean()
+        p = g["pooled_" + col].mean()
+        return (100.0 * (w / p - 1.0)).values
+
     for j, (col, lab) in enumerate(mets):
-        rm = N.groupby("repeat").apply(
-            lambda g: g["within_" + col].mean() - g["pooled_" + col].mean(),
-            include_groups=False)
-        d = rm.values
-        ci = stats.t.interval(0.95, len(d) - 1, loc=d.mean(),
-                              scale=stats.sem(d))
-        # Each measure is on its own scale, so differences are shown relative to
-        # the pooled rule's own level; a dot plot of five repeats is the honest
-        # display at this sample size.
-        base = N["pooled_" + col].mean()
-        rel = 100.0 * d / base
-        rci = (100.0 * ci[0] / base, 100.0 * ci[1] / base)
+        rel = repeat_ratio(col)
+        ci = stats.t.interval(0.95, len(rel) - 1, loc=rel.mean(),
+                              scale=stats.sem(rel))
         ax[4].scatter(rel, np.full(len(rel), j), s=24, color=DBLUE,
                       alpha=0.8, zorder=4, linewidth=0)
-        ax[4].plot(rci, [j, j], color=DBLUE, linewidth=1.3, zorder=3)
-        ax[4].scatter([100.0 * d.mean() / base], [j], marker="|", s=140,
+        ax[4].plot(ci, [j, j], color=DBLUE, linewidth=1.3, zorder=3)
+        ax[4].scatter([rel.mean()], [j], marker="|", s=140,
                       color="k", zorder=5, linewidth=1.1)
         print("     %-22s %s   mean %+.1f%%  CI [%+.1f, %+.1f]"
               % (lab.replace("\n", " "),
-                 " ".join("%+.3f" % x for x in d), 100 * d.mean() / base,
-                 rci[0], rci[1]))
-    gain = 100.0 * ((N.within_hits_at_budget.mean()
-                     / N.pooled_hits_at_budget.mean()) - 1.0)
+                 " ".join("%+.1f%%" % x for x in rel), rel.mean(), *ci))
+    gain = repeat_ratio("hits_at_budget").mean()
     ax[4].annotate("$+$%.0f%% actives\nat the same\nassay budget" % gain,
                    xy=(0.975, 0.95), xycoords="axes fraction", ha="right",
                    va="top", fontsize=8.4, color=DBLUE, linespacing=1.35)

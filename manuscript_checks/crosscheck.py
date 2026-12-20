@@ -212,6 +212,32 @@ if pd is not None and os.path.isdir(RES):
         FAIL.append("Human's random forest must be the five-seed mean "
                     f"{hm.mean():.4f} in both the table and the caption")
 
+both("the four force-only checkpoints are pointed at, not dropped",
+     "the four trained on forces alone all invert too",
+     "Of the 24 published checkpoints, 20 were trained with an energy term")
+
+if pd is not None and os.path.isdir(RES):
+    N += 1
+    # Figure 3e's estimator must be the one Methods defines: the percentage is
+    # formed inside each repeat, not by dividing the mean paired difference by
+    # the grand pooled mean. The two agree on the headline and differ on the
+    # interval, and the manuscript carried one of each for three versions.
+    ns = pd.read_csv(os.path.join(RES, "nested_selection_M2OR_T1.csv"))
+    g = ns.groupby("repeat")
+    w, p = g.within_hits_at_budget.mean(), g.pooled_hits_at_budget.mean()
+    per_repeat = float((100 * (w / p - 1)).mean())
+    ratio_of_means = float(100 * (w.mean() / p.mean() - 1))
+    src = open("/home/claude/m2or-provenance/nc_figures.py").read()
+    if not (round(per_repeat) == 9
+            and "def repeat_ratio(col):" in src
+            and "gain = repeat_ratio(\"hits_at_budget\").mean()" in src
+            and "the point estimate is the mean of those five ratios" in MAINF
+            .replace("\n", " ")):
+        FAIL.append("the +9%% claim must be the mean of the five per-repeat "
+                    "ratios (%.2f%%), as Methods defines it, not the ratio of "
+                    "the two overall means (%.2f%%)"
+                    % (per_repeat, ratio_of_means))
+
 # absolutes that were each true of an earlier draft and false of this one
 nowhere("superseded absolutes about the inverting pairs",
         r"(Every seed-consistent inversion|in every inverting pair|"
