@@ -23,6 +23,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 from matplotlib.patches import Patch, Rectangle
+from matplotlib.lines import Line2D
 
 FIGW = 7.09                      # 180 mm, Nature's two-column width
 # a tight-cropped save adds its margin text to the canvas, so a figure saved
@@ -387,9 +388,9 @@ def fig2(res, out):
     names = {"T1": "T1  new molecule", "T2": "T2  new source",
              "T3": "T3  replication"}
 
-    fig = plt.figure(figsize=(FIGW, 2.62))
+    fig = plt.figure(figsize=(FIGW, 2.72))
     gs = fig.add_gridspec(1, 3, wspace=0.34, left=0.085, right=0.985,
-                          top=0.835, bottom=0.165)
+                          top=0.955, bottom=0.265)
     ax = [fig.add_subplot(gs[0, i]) for i in range(3)]
 
     # a-c: within / between / pooled, one panel per task
@@ -428,11 +429,10 @@ def fig2(res, out):
                       % (m, S.loc[m, "auc_within"], S.loc[m, "auc_between"],
                          S.loc[m, "auc_pooled"]))
     h, l = ax[0].get_legend_handles_labels()
-    # The legend belongs to a-c; put it in the band between the rows, clear
-    # of the top row's tick labels and of the lower row's panel letters.
+    # The legend belongs to a-c, so it sits once under all three.
     fig.legend(h, l, frameon=False, fontsize=7, ncol=3, handlelength=1.2,
-               columnspacing=2.2, loc="upper center",
-               bbox_to_anchor=(0.55, 0.998))
+               columnspacing=2.2, loc="lower center",
+               bbox_to_anchor=(0.55, 0.002))
     letter(ax[0], "a")
     letter(ax[1], "b")
     letter(ax[2], "c")
@@ -535,12 +535,12 @@ def fig3(res, out):
     outer = fig.add_gridspec(2, 1, height_ratios=[1.0, 1.06], hspace=0.52,
                              left=0.112, right=0.955, top=0.945, bottom=0.085)
     # panel b carries the longest tick labels of the three
-    top = outer[0].subgridspec(1, 3, wspace=0.52,
-                               width_ratios=[1.0, 1.22, 1.0])
-    bot = outer[1].subgridspec(1, 2, width_ratios=[1.0, 1.55], wspace=0.34)
+    RATIOS, WSP = [1.0, 1.22, 1.0], 0.52      # b carries the longest labels
+    top = outer[0].subgridspec(1, 3, wspace=WSP, width_ratios=RATIOS)
+    bot = outer[1].subgridspec(1, 3, wspace=WSP, width_ratios=RATIOS)
     ax = [fig.add_subplot(top[0, 0]), fig.add_subplot(top[0, 1]),
           fig.add_subplot(top[0, 2]), fig.add_subplot(bot[0, 0]),
-          fig.add_subplot(bot[0, 1])]
+          fig.add_subplot(bot[0, 1:3])]
 
     # a: M2OR -- pooled against actives recovered
     pooled = W[W.task == "T1"].groupby("model").auc_pooled.mean()
@@ -602,8 +602,11 @@ def fig3(res, out):
     ax[2].set_yticks(range(len(MODELS)))
     ax[2].set_yticklabels(labs, fontsize=6.8)
     ax[2].set_xlabel("outer folds selecting it")
+    # the bars are inverted, so the room for the legend is made below the
+    # last category and the axis is turned over afterwards
+    ax[2].set_ylim(-0.6, len(MODELS) - 0.1)
     ax[2].legend(frameon=False, fontsize=6.4, loc="upper center", ncol=2,
-                 bbox_to_anchor=(0.46, -0.19), handlelength=1.0,
+                 bbox_to_anchor=(0.5, 1.04), handlelength=1.0,
                  columnspacing=1.4, borderpad=0.1)
     ax[2].invert_yaxis()
     tidy(ax[2]); letter(ax[2], "c")
@@ -617,9 +620,6 @@ def fig3(res, out):
     ax[3].axhline(0, color="k", linewidth=0.8, zorder=2)
     ax[3].set_xlabel("outer fold, sorted")
     ax[3].set_ylabel("difference in actives\nper ten assays")
-    ax[3].annotate("within-target rule better\nin %d of %d folds"
-                   % (int((d > 0).sum()), len(d)), xy=(0.04, 0.95),
-                   xycoords="axes fraction", fontsize=7, va="top")
     print("F3d  per-fold differences: %d of %d positive, mean %+.3f"
           % (int((d > 0).sum()), len(d), d.mean()))
     tidy(ax[3]); letter(ax[3], "d")
@@ -651,10 +651,10 @@ def fig3(res, out):
         print("     %-22s %s   mean %+.1f%%  CI [%+.1f, %+.1f]"
               % (lab.replace("\n", " "),
                  " ".join("%+.1f%%" % x for x in rel), rel.mean(), *ci))
+    # the headline figure the caption and the text quote, printed here so a
+    # reader of the log sees the same estimator the panel plots
     gain = repeat_ratio("hits_at_budget").mean()
-    ax[4].annotate("$+$%.0f%% actives\nat the same\nassay budget" % gain,
-                   xy=(0.975, 0.95), xycoords="axes fraction", ha="right",
-                   va="top", fontsize=8.4, color=DBLUE, linespacing=1.35)
+    print("     headline: %+.1f%% actives at the same assay budget" % gain)
     ax[4].axvline(0, color="k", ls=":", linewidth=0.9, zorder=2)
     ax[4].set_yticks(range(len(mets)))
     ax[4].set_yticklabels([m[1] for m in mets], fontsize=6.8)
@@ -846,8 +846,8 @@ def fig6(res, out):
     ax[0].set_xlabel("fold, sorted")
     ax[0].set_ylabel("$w$")
     ax[0].set_ylim(0.004, 0.044)
-    ax[0].annotate("P1", xy=(0.97, 0.985), xycoords="axes fraction",
-                   ha="right", va="top", fontsize=7.6, fontweight="bold")
+    ax[0].annotate("P1", xy=(0.035, 0.955), xycoords="axes fraction",
+                   ha="left", va="top", fontsize=7.6, fontweight="bold")
     print("\nF6a  GPCR w: mean %.4f, range %.4f-%.4f, interval [0.008, 0.035]"
           % (w.mean(), w.min(), w.max()))
     tidy(ax[0]); letter(ax[0], "b")
@@ -875,8 +875,8 @@ def fig6(res, out):
     ax[1].legend(frameon=False, fontsize=6.2, loc="upper center",
                  ncol=3, handlelength=0.8, borderpad=0.1, columnspacing=0.9,
                  handletextpad=0.4, bbox_to_anchor=(0.5, -0.22))
-    ax[1].annotate("P2", xy=(0.97, 0.985), xycoords="axes fraction",
-                   ha="right", va="top", fontsize=7.6, fontweight="bold")
+    ax[1].annotate("P2", xy=(0.035, 0.955), xycoords="axes fraction",
+                   ha="left", va="top", fontsize=7.6, fontweight="bold")
     for m in MODELS:
         if m in S.index:
             print("     %-14s within %.3f  between %.3f  pooled %.3f"
@@ -897,8 +897,8 @@ def fig6(res, out):
     ax[2].set_ylabel("actives per ten assays")
     ax[2].margins(x=0.18, y=0.16)
     fit_texts(ax[2])
-    ax[2].annotate("P3", xy=(0.97, 0.03), xycoords="axes fraction",
-                   ha="right", va="bottom", fontsize=7.6, fontweight="bold")
+    ax[2].annotate("P3", xy=(0.035, 0.955), xycoords="axes fraction",
+                   ha="left", va="top", fontsize=7.6, fontweight="bold")
     tidy(ax[2]); letter(ax[2], "d")
 
     save(fig, out, "nc6.png")
@@ -950,6 +950,11 @@ def fig7(res, out):
     gs = fig.add_gridspec(2, 2, wspace=0.26, hspace=0.44,
                           left=0.085, right=0.985, top=0.955, bottom=0.095)
     ax = [fig.add_subplot(gs[i // 2, i % 2]) for i in range(4)]
+    # d carries its categories as y tick labels, which run far to the left of
+    # its axes and reached into c. It is narrowed and moved right so that the
+    # labels start clear of the panel beside it.
+    p = ax[3].get_position()
+    ax[3].set_position([p.x0 + 0.085, p.y0, p.width - 0.085, p.height])
 
     # a-c: five predictors, three ways of scoring them. The two extra
     # learners are the paper's own reference models at the same fixed settings
@@ -1134,27 +1139,31 @@ def fig8(res, out):
                                        shrinkA=3, shrinkB=3), zorder=3)
         ax[0].scatter([sp.pooled], [sp.found], s=22, facecolor="white",
                       edgecolor=c, linewidth=1.1, zorder=4)
-        ax[0].scatter([rl.pooled], [rl.found], s=26, color=c, zorder=4)
-        ax[0].annotate(m + ", relaxed", xy=(rl.pooled, rl.found),
-                       xytext=(7, 2 if m.startswith("EqV2") else -8),
-                       textcoords="offset points", ha="left", fontsize=6.3, color=c)
+        ax[0].scatter([rl.pooled], [rl.found], s=26, color=c, zorder=4,
+                      label=m)
         print("     %-10s single-point pooled %.4f found %.3f -> relaxed pooled "
               "%.4f found %.3f" % (m, sp.pooled, sp.found, rl.pooled, rl.found))
     pr = RS.loc["System prior"]
-    ax[0].scatter([pr.pooled], [pr.found], s=30, color=PRIOR, marker="D", zorder=4)
-    ax[0].annotate("system prior", xy=(pr.pooled, pr.found), xytext=(0, 6),
-                   textcoords="offset points", ha="center", fontsize=6.3,
-                   color=PRIOR)
+    ax[0].scatter([pr.pooled], [pr.found], s=30, color=PRIOR, marker="D",
+                  zorder=4, label="system prior")
     ax[0].annotate("single-point\n(the two nearly coincide)", xy=(sp.pooled, sp.found),
                    xytext=(8, -4), textcoords="offset points", ha="left",
                    va="center", fontsize=6.3, color="#555555")
-    ax[0].annotate("open: single-point\nfilled: relaxed", xy=(0.97, 0.55),
-                   xycoords="axes fraction", va="top", ha="right", fontsize=6.0,
-                   color="#555555")
     print("     prior pooled %.4f found %.3f" % (pr.pooled, pr.found))
     ax[0].set_xlabel("pooled AUROC")
     ax[0].set_ylabel("successes per ten DFT calls")
     ax[0].set_xlim(0.55, 0.84)
+    # one key for the whole panel: a colour for each model, then the marker
+    # fill, which is what separates the two ends of every arrow
+    h, lb = ax[0].get_legend_handles_labels()
+    h += [Line2D([], [], marker="o", linestyle="none", markersize=4.6,
+                 markerfacecolor="white", markeredgecolor="#555555"),
+          Line2D([], [], marker="o", linestyle="none", markersize=4.6,
+                 color="#555555")]
+    lb += ["single-point", "relaxed"]
+    ax[0].legend(h, lb, frameon=False, fontsize=6.0, loc="upper right",
+                 bbox_to_anchor=(1.02, 0.84), handlelength=1.0,
+                 borderpad=0.1, labelspacing=0.3)
     tidy(ax[0]); letter(ax[0], "a")
 
     # b: the change from relaxation, within against pooled, with D
@@ -1182,9 +1191,10 @@ def fig8(res, out):
     ax[1].axhline(0, color="k", lw=0.7)
     ax[1].set_xticks(xs); ax[1].set_xticklabels([m for m, _ in MOD])
     ax[1].set_ylabel("AUROC change on relaxation")
-    ax[1].set_ylim(-0.06, 0.64)
-    ax[1].legend(loc="upper center", fontsize=6.0, frameon=False,
-                 bbox_to_anchor=(0.5, 1.0), handlelength=1.2)
+    ax[1].set_ylim(-0.06, 0.70)
+    ax[1].legend(loc="upper center", fontsize=6.4, frameon=False, ncol=2,
+                 bbox_to_anchor=(0.5, 1.06), handlelength=1.2,
+                 columnspacing=1.6, borderpad=0.1)
     tidy(ax[1]); letter(ax[1], "b")
 
     # c: every published OC20 checkpoint that ran, single-point, all systems
@@ -1192,10 +1202,10 @@ def fig8(res, out):
     pub = PT[PT.kind == "published"]
     fo = pub.index.str.contains("force-only")
     ax[2].scatter(pub.pooled[~fo], pub.found[~fo], s=14, color=DBLUE, zorder=3,
-                  label="energy-trained (%d)" % (~fo).sum())
+                  label="energy-trained")
     ax[2].scatter(pub.pooled[fo], pub.found[fo], s=14, facecolor="white",
                   edgecolor=DBLUE, linewidth=0.9, zorder=3,
-                  label="force-only (%d)" % fo.sum())
+                  label="force-only")
     p0 = PT.loc["System prior"]
     ax[2].scatter([p0.pooled], [p0.found], s=30, color=PRIOR, marker="D", zorder=4)
     ax[2].annotate("system prior", xy=(p0.pooled, p0.found), xytext=(-2, 7),
@@ -1208,7 +1218,9 @@ def fig8(res, out):
                                       int((pub.found > p0.found).sum())))
     ax[2].set_xlabel("pooled AUROC")
     ax[2].set_ylabel("successes per ten DFT calls")
-    ax[2].legend(loc="upper right", fontsize=6.0, frameon=False)
+    ax[2].legend(loc="center right", fontsize=6.4, frameon=False,
+                 bbox_to_anchor=(1.03, 0.62), handlelength=1.0,
+                 borderpad=0.1, labelspacing=0.3)
     tidy(ax[2]); letter(ax[2], "c")
 
     # d: Matbench Discovery, pooled against within, 67 models and the MP prior
