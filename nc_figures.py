@@ -367,11 +367,13 @@ def fig1(res, out):
         E.annotate(nm, xy=(wv, pv), xytext=(dx, dy),
                    textcoords="offset points", fontsize=6.2, ha=ha,
                    color="#444444")
+    # BioSNAP and Human are 0.00044 and 0.00036, which print alike at four
+    # decimals but are not equal, so the label says similar and not same
     same = [p for p in pts if p[0] in ("BioSNAP", "Human")]
     E.plot([p[1] for p in same], [p[2] for p in same], color=RED,
            linewidth=1.0, zorder=3)
-    E.annotate("same $w$,\n0.09 apart", xy=(np.mean([p[1] for p in same]),
-                                            np.mean([p[2] for p in same])),
+    E.annotate("similar $w$,\n0.088 apart", xy=(np.mean([p[1] for p in same]),
+                                                np.mean([p[2] for p in same])),
                xytext=(9, 0), textcoords="offset points", fontsize=6.2,
                ha="left", va="center", color=RED, linespacing=1.3)
     E.set_xscale("log")

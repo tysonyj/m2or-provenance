@@ -114,7 +114,10 @@ for ds in ("BindingDB", "BioSNAP", "Human"):
 CP = R("catalysis_pretrained_summary.csv").set_index("Unnamed: 0")
 pub = CP[CP.kind == "published"]
 ok("OC20: 24 published checkpoints", len(pub) == 24, str(len(pub)))
-ok("OC20: the text says all 24", has(MAIN, "all 24 public checkpoints we could run"))
+ok("OC20: the text says all 24", has(MAIN, "all 24 published OC20 checkpoints we could run"))
+ok("OC20: the abstract names the primary count, not the total",
+   has(MAIN, "all 20 energy-trained public checkpoints")
+   and has(MAIN, "fewer successful configurations than 19"))
 CI = R("catalysis_pretrained_inversions.csv")
 ckpt = CI[CI.b.isin(pub.index)]
 ok("OC20: 23 of the 24 checkpoints invert, all resolved",
@@ -123,7 +126,7 @@ ok("OC20: the one that does not invert is the degenerate checkpoint",
    "SchNet-S2EF-OC20-200k" not in set(CI.b),
    "SchNet-200k appears among the inversions")
 ok("OC20: every inversion in the file is resolved", bool(CI.resolved.all()))
-ok("OC20: the text says fewer than 23", has(MAIN, "fewer successful configurations than 23"))
+ok("OC20: the text says fewer than 23", has(MAIN, "fewer successes per ten DFT calls than 23"))
 check_num("OC20: the system prior's pooled AUROC",
           float(CP.loc["System prior", "pooled"]), "%.3f", name="prior pooled")
 

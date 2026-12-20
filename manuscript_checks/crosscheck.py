@@ -238,6 +238,52 @@ if pd is not None and os.path.isdir(RES):
                     "the two overall means (%.2f%%)"
                     % (per_repeat, ratio_of_means))
 
+if pd is not None and os.path.isdir(RES):
+    N += 1
+    # Figure 1e: the two weights are alike at four decimals, not equal
+    pdd = pd.read_csv(os.path.join(RES, "public_dti_decomposition.csv"))
+    pdd = pdd[pdd.split == "random"].set_index(["dataset", "model"])
+    wb = float(pdd.loc[("biosnap", "TargetPrior"), "w"])
+    wh = float(pdd.loc[("human", "TargetPrior"), "w"])
+    gap = abs(float(pdd.loc[("human", "TargetPrior"), "auc_pooled"])
+              - float(pdd.loc[("biosnap", "TargetPrior"), "auc_pooled"]))
+    src = open("/home/claude/m2or-provenance/nc_figures.py").read()
+    if not (wb != wh and f"{wb:.4f}" == f"{wh:.4f}"
+            and "similar $w$" in src and f"{gap:.3f}" == "0.088"
+            and flat("0.00044 and 0.00036") in MAINF
+            and flat(f"differ by {gap:.3f} in pooled AUROC") in MAINF):
+        FAIL.append("Figure 1e must call the two weights similar, not the "
+                    f"same: {wb:.5f} against {wh:.5f}, priors {gap:.4f} apart")
+
+    N += 1
+    # Table S8's random rows are five-seed means, and its caption must say so
+    sw = pd.read_csv(os.path.join(RES, "public_dti_seed_sweep.csv"))
+    sw = sw[(sw.split == "random") & (sw.dataset == "bindingdb")
+            & (sw.model == "MorganHistGB")]
+    one = float(pdd.loc[("bindingdb", "MorganHistGB"), "ef_5"])
+    many = float(sw.ef_5.mean())
+    if not (f"{many:.2f}" == "2.49" and f"{one:.2f}" == "2.91"
+            and "2.49 here against 2.91 for seed 0 alone" in SIF
+            .replace("  ", " ")):
+        FAIL.append("Table S8's caption must say its random rows are five-seed "
+                    f"means ({many:.2f}) and not one seed ({one:.2f})")
+
+    N += 1
+    # Matbench: tau is over the 67 models, the pair count over 68 predictors
+    mm = pd.read_csv(os.path.join(RES, "materials_summary.csv"))
+    mods = mm[mm.kind == "model"]
+    from scipy.stats import kendalltau
+    t67 = kendalltau(mods.pooled, mods.within).statistic
+    t68 = kendalltau(mm.pooled, mm.within).statistic
+    import math
+    if not (len(mods) == 67 and len(mm) == 68
+            and f"{t67:.3f}" == "0.941" and f"{t68:.3f}" == "0.943"
+            and math.comb(len(mm), 2) == 2278
+            and "excludes the prior" in SIF):
+        FAIL.append("Matbench: tau is over %d models (%.3f) while the 2278 "
+                    "pairs are over %d predictors; the SI must say which is "
+                    "which" % (len(mods), t67, len(mm)))
+
 # absolutes that were each true of an earlier draft and false of this one
 nowhere("superseded absolutes about the inverting pairs",
         r"(Every seed-consistent inversion|in every inverting pair|"
