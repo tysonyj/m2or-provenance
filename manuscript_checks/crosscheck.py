@@ -284,6 +284,18 @@ if pd is not None and os.path.isdir(RES):
                     "pairs are over %d predictors; the SI must say which is "
                     "which" % (len(mods), t67, len(mm)))
 
+# the title, identical in all three documents
+TITLE = "Composition-dependent decoupling of pooled AUROC from scientific screening utility"
+N += 1
+COVER = open(os.path.join(MS, "cover.tex")).read()
+if not all(flat(TITLE) in flat(t) for t in (MAIN, SI, COVER)):
+    missing = [n for n, t in (("manuscript", MAIN), ("SI", SI), ("cover", COVER))
+               if flat(TITLE) not in flat(t)]
+    FAIL.append(f"the title must read {TITLE!r} in all three documents; "
+                f"missing from {', '.join(missing)}")
+nowhere("the superseded sentence-form title",
+        r"Test-set composition can decouple")
+
 # absolutes that were each true of an earlier draft and false of this one
 nowhere("superseded absolutes about the inverting pairs",
         r"(Every seed-consistent inversion|in every inverting pair|"
