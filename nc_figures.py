@@ -198,6 +198,33 @@ PLACE_GPCR = {"ReceptorPrior": (8, 0, "left", "center"),
 
 
 # ------------------------------------------------------------------- figure 1
+def scheme_aspect(name):
+    """Width over height of a supplied schematic, already trimmed."""
+    img = plt.imread(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                  "scheme_panels", name + ".png"))
+    return img.shape[1] / float(img.shape[0])
+
+
+def place_scheme(fig, name, width_in, figw, figh, head=0.17, tag="a"):
+    """Place a supplied schematic across the top of a figure, as panel a.
+
+    The artwork goes in as it is: centred, at its own aspect ratio, with a
+    strip above it for the panel letter.  Returns the height it takes,
+    letter included, in inches.
+    """
+    img = plt.imread(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                  "scheme_panels", name + ".png"))
+    h = width_in / (img.shape[1] / float(img.shape[0]))
+    x = (figw - width_in) / 2.0
+    y = figh - head - h
+    S = fig.add_axes([x / figw, y / figh, width_in / figw, h / figh])
+    S.imshow(img, interpolation="antialiased")
+    S.set_axis_off()
+    fig.text(0.012, (y + h + 0.02) / figh, tag, fontsize=10,
+             fontweight="bold", va="bottom", ha="left")
+    return head + h
+
+
 def fig1(res, out):
     """The identity, the weight it turns on, and the weight across panels."""
     W = pd.read_csv(os.path.join(res, "within_receptor.csv"))
@@ -388,9 +415,13 @@ def fig2(res, out):
     names = {"T1": "T1  new molecule", "T2": "T2  new source",
              "T3": "T3  replication"}
 
-    fig = plt.figure(figsize=(FIGW, 2.72))
+    DATA_H, GAP, SCHW = 2.72, 0.10, FIGW - 0.34
+    SCH = 0.17 + SCHW / scheme_aspect("f2a")
+    H = DATA_H + GAP + SCH
+    fig = plt.figure(figsize=(FIGW, H))
+    place_scheme(fig, "f2a", SCHW, FIGW, H)
     gs = fig.add_gridspec(1, 3, wspace=0.34, left=0.085, right=0.985,
-                          top=0.955, bottom=0.265)
+                          top=0.955 * DATA_H / H, bottom=0.265 * DATA_H / H)
     ax = [fig.add_subplot(gs[0, i]) for i in range(3)]
 
     # a-c: within / between / pooled, one panel per task
@@ -433,9 +464,9 @@ def fig2(res, out):
     fig.legend(h, l, frameon=False, fontsize=7, ncol=3, handlelength=1.2,
                columnspacing=2.2, loc="lower center",
                bbox_to_anchor=(0.55, 0.002))
-    letter(ax[0], "a")
-    letter(ax[1], "b")
-    letter(ax[2], "c")
+    letter(ax[0], "b")
+    letter(ax[1], "c")
+    letter(ax[2], "d")
 
     save(fig, out, "nc2.png")
 
@@ -589,7 +620,7 @@ def fig3(res, out):
     ax[1].legend(frameon=False, fontsize=6.6, loc="upper center", ncol=2,
                  bbox_to_anchor=(0.5, 1.03), handlelength=1.1, borderpad=0.1,
                  columnspacing=1.0)
-    tidy(ax[1]); letter(ax[1], "b")
+    tidy(ax[1]); letter(ax[1], "c")
 
     # c: which model each rule chooses
     print("\nF3c  model chosen by each rule, over 25 outer folds")
@@ -678,9 +709,13 @@ def fig5(res, out):
     C = pd.read_csv(os.path.join(res, "composition_stress_M2OR_T1.csv"))
     CC = pd.read_csv(os.path.join(res, "composition_stress_ChEMBL_T1.csv"))
 
-    fig = plt.figure(figsize=(FIGW_TIGHT, 2.5))
+    DATA_H, GAP, SCHW = 2.5, 0.10, FIGW_TIGHT - 0.30
+    SCH = 0.17 + SCHW / scheme_aspect("f4a")
+    H = DATA_H + GAP + SCH
+    fig = plt.figure(figsize=(FIGW_TIGHT, H))
+    place_scheme(fig, "f4a", SCHW, FIGW_TIGHT, H)
     gs = fig.add_gridspec(1, 3, wspace=0.62, left=0.075, right=0.985,
-                          top=0.94, bottom=0.235)
+                          top=0.94 * DATA_H / H, bottom=0.235 * DATA_H / H)
     ax = [fig.add_subplot(gs[0, i]) for i in range(3)]
 
     # a: the pooled AUROC a fixed set of per-target rankings can report
@@ -707,7 +742,7 @@ def fig5(res, out):
     ax[0].set_xlabel("pooled AUROC")
     ax[0].set_xlim(0.0, 1.0); ax[0].set_ylim(-0.6, 1.6)
     ax[0].invert_yaxis()
-    tidy(ax[0]); letter(ax[0], "a")
+    tidy(ax[0]); letter(ax[0], "b")
 
     # b: what resampling the target set does to the ranking, M2OR
     # the same bins, with the same half-open convention, as the Supplementary
@@ -774,7 +809,7 @@ def fig5(res, out):
     mark_own_w(ax[1], g, 0.0033, (0.12, 0.46))   # M2OR T1's own pair weight
     for i, (d, w, n) in enumerate(zip(g.d.values, g.w.values, g.n.values)):
         print("     w~%.3g  prior-boosting %+.3f  (n=%d)" % (w, d, n))
-    tidy(ax[1]); letter(ax[1], "b")
+    tidy(ax[1]); letter(ax[1], "c")
 
     # c: the same sweep on ChEMBL, where it never reverses
     print("F5c  prior minus boosting by w bin, ChEMBL T1")
@@ -791,7 +826,7 @@ def fig5(res, out):
     ax[2].set_ylabel("prior $-$ boosting,\npooled AUROC")
     for d, w, n in zip(gc.d.values, gc.w.values, gc.n.values):
         print("     w~%.3g  prior-boosting %+.3f  (n=%d)" % (w, d, n))
-    tidy(ax[2]); letter(ax[2], "c")
+    tidy(ax[2]); letter(ax[2], "d")
 
     save(fig, out, "nc5.png")
 
@@ -1125,9 +1160,14 @@ def fig8(res, out):
     PT = pd.read_csv(os.path.join(res, "catalysis_pretrained_summary.csv"), index_col=0)
     MT = pd.read_csv(os.path.join(res, "materials_summary.csv"), index_col=0)
 
-    fig = plt.figure(figsize=(FIGW_TIGHT, 5.0))
+    DATA_H, GAP, SCHW = 5.0, 0.10, 5.30
+    SCH = 0.17 + SCHW / scheme_aspect("f6a")
+    H = DATA_H + GAP + SCH
+    fig = plt.figure(figsize=(FIGW_TIGHT, H))
+    place_scheme(fig, "f6a", SCHW, FIGW_TIGHT, H)
     gs = fig.add_gridspec(2, 2, wspace=0.34, hspace=0.52, left=0.085,
-                          right=0.985, top=0.95, bottom=0.10)
+                          right=0.985, top=0.95 * DATA_H / H,
+                          bottom=0.10 * DATA_H / H)
     ax = [fig.add_subplot(gs[i // 2, i % 2]) for i in range(4)]
 
     # a: same two checkpoints before and after ML relaxation, and the prior
@@ -1160,7 +1200,7 @@ def fig8(res, out):
     ax[0].set_xlabel("pooled AUROC")
     ax[0].set_ylabel("successes per ten DFT calls")
     ax[0].set_xlim(0.55, 0.84)
-    tidy(ax[0]); letter(ax[0], "a")
+    tidy(ax[0]); letter(ax[0], "b")
 
     # b: the change from relaxation, within against pooled, with D
     print("F8b  relaxed minus single-point, 95% cluster-bootstrap intervals")
@@ -1191,7 +1231,7 @@ def fig8(res, out):
     ax[1].legend(loc="upper center", fontsize=6.4, frameon=False, ncol=2,
                  bbox_to_anchor=(0.5, 1.06), handlelength=1.2,
                  columnspacing=1.6, borderpad=0.1)
-    tidy(ax[1]); letter(ax[1], "b")
+    tidy(ax[1]); letter(ax[1], "c")
 
     # c: every published OC20 checkpoint that ran, single-point, all systems
     print("F8c  published OC20 checkpoints, group-seen, all 973 systems")
@@ -1217,7 +1257,7 @@ def fig8(res, out):
     ax[2].legend(loc="center right", fontsize=6.4, frameon=False,
                  bbox_to_anchor=(1.03, 0.62), handlelength=1.0,
                  borderpad=0.1, labelspacing=0.3)
-    tidy(ax[2]); letter(ax[2], "c")
+    tidy(ax[2]); letter(ax[2], "d")
 
     # d: Matbench Discovery, pooled against within, 67 models and the MP prior
     mods = MT[MT.kind == "model"]
@@ -1236,7 +1276,7 @@ def fig8(res, out):
                                        q.within))
     ax[3].set_xlabel("within-system AUROC")
     ax[3].set_ylabel("pooled AUROC")
-    tidy(ax[3]); letter(ax[3], "d")
+    tidy(ax[3]); letter(ax[3], "e")
 
     save(fig, out, "nc8.png")
 

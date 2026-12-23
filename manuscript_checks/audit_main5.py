@@ -232,7 +232,14 @@ ok("figure: Figure 1 has six lettered panels",
    all(f"\\textbf{{{c}}}" in MAIN for c in "abcdef"))
 ok("figure: no reference survives to the deleted panels",
    not re.search(r"ref\{fig:(nested)\}", MAIN)
-   and not re.search(r"ref\{fig:tasks\}[d-f]", MAIN))
+   and not re.search(r"ref\{fig:tasks\}[e-f]", MAIN))
+# Figures 2, 4 and 6 open on supplied artwork placed as their panel a, and
+# every panel after it moved one letter
+ok("figure: the three schematic panels are present and are panel a",
+   all(os.path.exists(os.path.join(
+       "/home/claude/m2or-provenance/scheme_panels", n + ".png"))
+       for n in ("f2a", "f4a", "f6a"))
+   and not re.search(r"ref\{fig:(tasks|invariance|nonmol)\}a", MAIN))
 ok("figure: the merged screening figure is referenced through e",
    has(MAIN, "(Figure~\\ref{fig:screen}e)"))
 ok("figure: the compression panel is referenced",
