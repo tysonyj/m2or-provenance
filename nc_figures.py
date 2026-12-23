@@ -415,7 +415,7 @@ def fig2(res, out):
     names = {"T1": "T1  new molecule", "T2": "T2  new source",
              "T3": "T3  replication"}
 
-    DATA_H, GAP, SCHW = 2.72, 0.10, FIGW - 0.34
+    DATA_H, GAP, SCHW = 2.72, 0.10, FIGW - 1.95
     SCH = 0.17 + SCHW / scheme_aspect("f2a")
     H = DATA_H + GAP + SCH
     fig = plt.figure(figsize=(FIGW, H))
@@ -1160,7 +1160,7 @@ def fig8(res, out):
     PT = pd.read_csv(os.path.join(res, "catalysis_pretrained_summary.csv"), index_col=0)
     MT = pd.read_csv(os.path.join(res, "materials_summary.csv"), index_col=0)
 
-    DATA_H, GAP, SCHW = 5.0, 0.10, 5.30
+    DATA_H, GAP, SCHW = 5.0, 0.10, 4.05
     SCH = 0.17 + SCHW / scheme_aspect("f6a")
     H = DATA_H + GAP + SCH
     fig = plt.figure(figsize=(FIGW_TIGHT, H))
