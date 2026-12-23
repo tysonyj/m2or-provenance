@@ -247,28 +247,21 @@ def fig1(res, out):
     PANELS = [plt.imread(os.path.join(HERE, "scheme_panels", "t_%s.png" % c))
               for c in "abcd"]
     ASP = [p.shape[1] / p.shape[0] for p in PANELS]
-    MARG, GAPX, GAPY, HEAD = 0.02, 0.10, 0.16, 0.17     # inches
-    CELLW = (FIGW - 2 * MARG - GAPX) / 2.0
-    ROWH = [max(CELLW / ASP[0], CELLW / ASP[1]),
-            max(CELLW / ASP[2], CELLW / ASP[3])]
+    # The two schematic columns take the x-extent of the two data panels
+    # below them, so the artwork lines up with the measured panels instead of
+    # running past them; that also makes the schematics smaller.
+    L, R, WSP, WR = 0.142, 0.978, 0.34, (1.12, 1.0)
+    _k = (R - L) / (sum(WR) + WSP * np.mean(WR))
+    COLX = [L * FIGW, (L + WR[0] * _k + WSP * np.mean(WR) * _k) * FIGW]
+    COLW = [WR[0] * _k * FIGW, WR[1] * _k * FIGW]
+    GAPY, HEAD = 0.16, 0.17                             # inches
+    ROWH = [max(COLW[0] / ASP[0], COLW[1] / ASP[1]),
+            max(COLW[0] / ASP[2], COLW[1] / ASP[3])]
     SCH_H = HEAD + ROWH[0] + GAPY + HEAD + ROWH[1]
     DATA_H = 2.42                              # inches, the data row
     H = SCH_H + DATA_H
     fig = plt.figure(figsize=(FIGW, H))
-    for k, img in enumerate(PANELS):
-        r, c = divmod(k, 2)
-        w = CELLW
-        h = w / ASP[k]
-        x = MARG + c * (CELLW + GAPX)
-        ytop = H - (HEAD + r * (ROWH[0] + GAPY + HEAD))
-        if r == 1:
-            ytop = H - (HEAD + ROWH[0] + GAPY + HEAD)
-        y = ytop - ROWH[r] + (ROWH[r] - h)      # top-aligned inside the row
-        S = fig.add_axes([x / FIGW, (y) / H, w / FIGW, h / H])
-        S.imshow(img, interpolation="antialiased")
-        S.set_axis_off()
-        fig.text((x - 0.0) / FIGW, (ytop + 0.02) / H, "abcd"[k],
-                 fontsize=10, fontweight="bold", va="bottom", ha="left")
+
     # the data row keeps the margins it had when it was a figure of its own
     bot = fig.add_gridspec(1, 2, wspace=0.34, left=0.142, right=0.978,
                            top=0.88 * DATA_H / H, bottom=0.235 * DATA_H / H,
@@ -372,6 +365,29 @@ def fig1(res, out):
     E.set_xlabel("$w$, within-group pair share")
     E.set_ylabel("target-only prior,\npooled AUROC")
     tidy(E); letter(E, "f")
+
+    # Panels a to d: the supplied artwork, placed once the data panels are
+    # drawn so that each letter can sit at the same x as the letter of the
+    # data panel in its column.
+    fig.canvas.draw()
+    _r = fig.canvas.get_renderer()
+    LETX = []
+    for _a in ax:
+        _bb = _a.yaxis.get_tightbbox(_r)
+        _x = (_bb.x0 / fig.dpi if _bb is not None and _bb.width > 1.0
+              else _a.get_position().x0 * FIGW)
+        LETX.append(_x - 5.0 / 72.0)
+    for k, img in enumerate(PANELS):
+        r, c = divmod(k, 2)
+        w = COLW[c]
+        h = w / ASP[k]
+        x = COLX[c]
+        ytop = H - (HEAD + r * (ROWH[0] + GAPY + HEAD))
+        S = fig.add_axes([x / FIGW, (ytop - h) / H, w / FIGW, h / H])
+        S.imshow(img, interpolation="antialiased")
+        S.set_axis_off()
+        fig.text(LETX[c] / FIGW, (ytop + 0.02) / H, "abcd"[k],
+                 fontsize=10, fontweight="bold", va="bottom", ha="left")
 
     save(fig, out, "nc1.png", bbox=None)
 
