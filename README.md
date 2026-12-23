@@ -502,7 +502,12 @@ Supplementary Information reports it in full.
 
 ## Licence
 
-Apache License 2.0; see `LICENSE`.
+Apache License 2.0 for the code in this repository; see `LICENSE`. Third-party
+data keeps its own licence, which is not Apache 2.0 in every case: the ChEMBL
+records collected under `external_validation/` and `results/gpcr/` are used
+under **CC BY-SA 3.0**, the licence ChEMBL is distributed under, and the
+benchmarks beyond molecular screening carry the licences listed at the end of
+this file.
 
 `M2OR_20230428.csv` is third-party content, redistributed **unmodified** from
 [chemosim-lab/M2OR](https://github.com/chemosim-lab/M2OR) under the same

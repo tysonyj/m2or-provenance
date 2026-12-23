@@ -400,7 +400,7 @@ except OSError:
 # outcome, and the retired one-line verdict gone.
 N += 1
 for frag in ("report T3 as undetermined on ChEMBL",
-             "the ranking claim for M2OR alone",
+             "the ordering claim as holding for M2OR alone",
              "on the pre-specified population every"):
     if frag not in SIF:
         FAIL.append("the SI must report the ChEMBL T3 comparison as "
@@ -426,6 +426,64 @@ N += 1
 if "$+0.015$ (2/5" in SIF:
     FAIL.append("Table S39 rounds the random-forest difference wrongly: "
                 "the raw value is +0.014468")
+
+# ------------------------------------------------- this round's label guards
+# The Methods description of which labels train and which score must match
+# run_benchmark.py, which is the only place that decides it.
+N += 1
+try:
+    RB = open("/home/claude/m2or-provenance/run_benchmark.py").read()
+    consensus_on_T1_only = "evaluate(R, X, F[t], t, t == 'T1', a.out)" in RB
+    scored_on_observed = "roc_auc_score(y[te], p)" in RB
+    tie_to_negative = "> 0.5).astype(int)" in RB
+    if not (consensus_on_T1_only and scored_on_observed and tie_to_negative):
+        FAIL.append("run_benchmark.py no longer matches the Methods account of "
+                    "labels (consensus on T1 only, scoring on observed held-out "
+                    "calls, ties negative)")
+    for frag in ("the training label\nis a pair-level majority",
+                 "scored against\nthe observed calls of the held-out records"):
+        if flat(frag) not in MAINF:
+            FAIL.append("Methods must state the label rule the harness "
+                        "implements (missing %r)" % frag)
+            break
+except OSError:
+    pass
+nowhere("the retired claim that T1 and T2 are scored on the training consensus",
+        r"on T1 and T2 it\s+is that training-side consensus", "main")
+
+# The eligibility threshold the specification names against the one in the code
+if pd is not None and os.path.isdir(RES):
+    N += 1
+    t3 = pd.read_csv(os.path.join(RES, "chembl_decomp",
+                                  "within_receptor_all.csv"))
+    t3 = t3[t3.task == "T3"]
+    nt = t3.groupby("fold").n_test.first()
+    piv = t3.pivot(index="fold", columns="model", values="auc_pooled")
+    keep = nt[nt >= 40].index
+    want = {"ReceptorPrior": 0.576, "Logistic": 0.667,
+            "RandomForest": 0.857, "HistGB": 0.803}
+    got = piv.loc[keep].mean()
+    if len(keep) != 22 or any(abs(got[k] - v) > 0.0005 for k, v in want.items()):
+        FAIL.append("the SI's 40-record recomputation no longer matches the "
+                    "released table (%d folds, %s)"
+                    % (len(keep), got.round(3).to_dict()))
+    for frag in ("the test-fold threshold is 30 where the specification says 40",
+                 "0.667, 0.857 and 0.803"):
+        if frag not in SIF:
+            FAIL.append("the SI must report the eligibility-threshold "
+                        "difference (missing %r)" % frag)
+            break
+
+# Table S35 must state which fold count each column rests on
+N += 1
+if "the pooled\ncolumn averages 27 folds" not in SI and \
+   "the pooled column averages 27 folds" not in SIF:
+    FAIL.append("Table S35's caption must give the per-column fold counts")
+
+# the 1/K counterexample must be exact
+N += 1
+if "(3, 10, 2)/15" not in SIF:
+    FAIL.append("the 1/K counterexample must be the exact one, q = (3,10,2)/15")
 
 # the known notices on cited work, carried forward from earlier rounds
 KNOWN_NOTICES = {"riebesell2025matbench": "Author Correction, checked"}
