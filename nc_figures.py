@@ -1176,7 +1176,7 @@ def fig8(res, out):
     PT = pd.read_csv(os.path.join(res, "catalysis_pretrained_summary.csv"), index_col=0)
     MT = pd.read_csv(os.path.join(res, "materials_summary.csv"), index_col=0)
 
-    DATA_H, GAP, SCHW = 5.0, 0.10, 4.05
+    DATA_H, GAP, SCHW = 5.0, 0.10, 6.60
     SCH = 0.17 + SCHW / scheme_aspect("f6a")
     H = DATA_H + GAP + SCH
     fig = plt.figure(figsize=(FIGW_TIGHT, H))
