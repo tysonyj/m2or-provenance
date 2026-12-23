@@ -645,7 +645,7 @@ def fig3(res, out):
     ax[1].legend(frameon=False, fontsize=6.6, loc="upper center", ncol=2,
                  bbox_to_anchor=(0.5, 1.03), handlelength=1.1, borderpad=0.1,
                  columnspacing=1.0)
-    tidy(ax[1]); letter(ax[1], "c")
+    tidy(ax[1]); letter(ax[1], "b")
 
     # c: which model each rule chooses
     print("\nF3c  model chosen by each rule, over 25 outer folds")
@@ -1313,11 +1313,17 @@ if __name__ == "__main__":
     ap.add_argument("--only", default="")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
-    jobs = {"1": fig1, "2": fig2, "3": fig3, "4": fig4, "5": fig5,
-            "6": fig6, "7": fig7, "8": fig8, "i": figS_identity}
-    for k, fn in jobs.items():
+    # keys are the manuscript's figure numbers; the file each one writes is
+    # named for the function that draws it, which is what main5.tex includes
+    jobs = {"1": (fig1, "nc1.png"), "2": (fig2, "nc2.png"),
+            "3": (fig3, "nc3.png"), "4": (fig5, "nc5.png"),
+            "5": (fig7, "nc7.png"), "6": (fig8, "nc8.png"),
+            "7": (fig6, "nc6.png"),
+            "i": (figS_identity, "figS_identity.png"),
+            "t": (figS_tasks, "figS_tasks.png")}
+    for k, (fn, name) in jobs.items():
         if a.only and k not in a.only:
             continue
         fn(a.res, a.out)
-        print("\nwrote %s" % ("figS_identity.png" if k == "i"
-                              else "nc%s.png" % k))
+        print("\nwrote %s  (manuscript Figure %s)" % (name, k)
+              if k.isdigit() else "\nwrote %s" % name)

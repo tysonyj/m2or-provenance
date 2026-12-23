@@ -366,6 +366,67 @@ nowhere("superseded absolutes about the screening columns",
 nowhere("the pooled weight claimed for every OC20 setting",
         r"\$w = 0\.0010\$ throughout", "main")
 
+# ---------------------------------------------------- this round's new guards
+# The figure script has to run: every entry of its job table must name a
+# function that exists, and each figure's panel letters must be consecutive
+# from "a" or from "b" (the schematic panels are placed separately).
+N += 1
+try:
+    SRC = open("/home/claude/m2or-provenance/nc_figures.py").read()
+    import ast
+    tree = ast.parse(SRC)
+    defined = {n.name for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)}
+    called = set(re.findall(r'"\w": \((fig\w+), "', SRC))
+    missing = sorted(called - defined)
+    if missing:
+        FAIL.append("nc_figures.py's job table names undefined %s"
+                    % ", ".join(missing))
+    bad = []
+    pos = {f: SRC.index("def %s(" % f) for f in defined if f.startswith("fig")}
+    order = sorted(pos, key=pos.get)
+    for k, fn in enumerate(order):
+        end = pos[order[k + 1]] if k + 1 < len(order) else len(SRC)
+        L = re.findall(r'letter\((?:ax\[\d\]|[A-Z]), "(\w)"\)',
+                       SRC[pos[fn]:end])
+        if L and (sorted(L) != L or len(set(L)) != len(L)
+                  or any(ord(c) - ord(L[0]) != i for i, c in enumerate(L))):
+            bad.append("%s %s" % (fn, "".join(L)))
+    if bad:
+        FAIL.append("panel letters are not consecutive in " + "; ".join(bad))
+except OSError:
+    pass
+
+# The ChEMBL T3 verdict: both populations reported, neither asserted as the
+# outcome, and the retired one-line verdict gone.
+N += 1
+for frag in ("report T3 as undetermined on ChEMBL",
+             "the ranking claim for M2OR alone",
+             "on the pre-specified population every"):
+    if frag not in SIF:
+        FAIL.append("the SI must report the ChEMBL T3 comparison as "
+                    "undetermined on both populations (missing %r)" % frag)
+        break
+nowhere("the retired ChEMBL T3 verdict",
+        r"because no learner beats the prior on T3", "si")
+nowhere("a claim that the 5-fold non-result shows the prior competing",
+        r"The replication task is thus the one task on which the", "si")
+N += 1
+if "the smallest two-sided exact $p$ the test can return is 0.0625" not in SIF:
+    FAIL.append("the SI must state the power limit of the five T3 folds")
+
+# w = 1/K is sufficient, not necessary
+nowhere("the retired necessary-condition claim about 1/K",
+        r"(holds only when that spread|Uniformity is what the approximation needs)")
+N += 1
+if "sufficient and neither class's uniformity is necessary" not in SIF:
+    FAIL.append("the SI must state that uniformity of one class suffices")
+
+# Table S39's random-forest difference rounds to +0.014
+N += 1
+if "$+0.015$ (2/5" in SIF:
+    FAIL.append("Table S39 rounds the random-forest difference wrongly: "
+                "the raw value is +0.014468")
+
 # the known notices on cited work, carried forward from earlier rounds
 KNOWN_NOTICES = {"riebesell2025matbench": "Author Correction, checked"}
 for key in KNOWN_NOTICES:

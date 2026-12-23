@@ -53,7 +53,7 @@ public_dti_rule.py         the sign test on nine predictors, and Figure 7
 public_dti_bootstrap.py    cluster bootstrap over test targets, scores held fixed
 public_dti_bootstrap_analysis.py  what that bootstrap resolves and what it does not
 paper_figures.py      regenerates the supplement's benchmark figures (S5-S9)
-nc_figures.py         regenerates the eight main-text figures, from released tables
+nc_figures.py         draws Figures 1-7 and two supplementary figures, from released tables
 nonmolecular.py       the same measurement on two public benchmarks from other fields
 agreement_trend.py    has cross-source agreement improved over two decades?
 M2OR_20230428.csv     the M2OR release analysed (42 MB, redistributed unmodified)
@@ -226,10 +226,20 @@ python paper_figures.py --results bench_out/results.csv \
     --aux <dir with the released result tables> --out figs
 ```
 
-Writes the five main-text figures, the four supplementary ones and the table-of-
-contents graphic, and prints
+Writes the supplement's benchmark figures S5-S9 and the table-of-contents
+graphic, and prints
 every quantity it draws so the figures can be checked against the text without
-opening them. `--bench` points at the harness output and supplies `records.csv`
+opening them. The seven main-text figures come from `nc_figures.py` instead:
+
+```bash
+python nc_figures.py --res results --out figs
+```
+
+It writes `nc1`-`nc3`, `nc5`-`nc8` and the two supplementary panels; the file
+names are the ones `main5.tex` includes, and the run prints which manuscript
+figure each one is. Figures 1, 2, 4 and 6 place a drawn schematic in their first
+panel, read from `scheme_panels/`; every plotted value still comes from the
+released tables. `--bench` points at the harness output and supplies `records.csv`
 and the fold tables, which Figure 1a needs to draw how each task cuts the data;
 it defaults to `bench_out`. `--aux` is only needed for the receptor-certification
 figure.
