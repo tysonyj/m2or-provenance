@@ -253,7 +253,10 @@ def fig1(res, out):
     L, R, WSP, WR = 0.142, 0.978, 0.34, (1.12, 1.0)
     _k = (R - L) / (sum(WR) + WSP * np.mean(WR))
     COLX = [L * FIGW, (L + WR[0] * _k + WSP * np.mean(WR) * _k) * FIGW]
-    COLW = [WR[0] * _k * FIGW, WR[1] * _k * FIGW]
+    # each column keeps the left edge of the data panel below it and then runs
+    # as wide as it can, so the artwork fills the row instead of leaving the
+    # page margin empty
+    COLW = [COLX[1] - 0.12 - COLX[0], FIGW - 0.02 - COLX[1]]
     GAPY, HEAD = 0.16, 0.17                             # inches
     ROWH = [max(COLW[0] / ASP[0], COLW[1] / ASP[1]),
             max(COLW[0] / ASP[2], COLW[1] / ASP[3])]
