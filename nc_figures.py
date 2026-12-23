@@ -251,15 +251,18 @@ def fig1(res, out):
     # below them, so the artwork lines up with the measured panels instead of
     # running past them; that also makes the schematics smaller.
     L, R, WSP, WR = 0.142, 0.978, 0.34, (1.12, 1.0)
+    # The two schematic columns start where the ink of the data panel below
+    # them starts -- that is, at the left of its tick labels, not of its axes
+    # box -- and each row is drawn at one height, so the artwork lines up with
+    # the measured panels and the two images of a row match in size. Both are
+    # settled after the data panels exist; the row heights here are the
+    # provisional ones the figure is sized from.
+    GAPX, GAPY, HEAD = 0.12, 0.16, 0.17                 # inches
     _k = (R - L) / (sum(WR) + WSP * np.mean(WR))
-    COLX = [L * FIGW, (L + WR[0] * _k + WSP * np.mean(WR) * _k) * FIGW]
-    # each column keeps the left edge of the data panel below it and then runs
-    # as wide as it can, so the artwork fills the row instead of leaving the
-    # page margin empty
-    COLW = [COLX[1] - 0.12 - COLX[0], FIGW - 0.02 - COLX[1]]
-    GAPY, HEAD = 0.16, 0.17                             # inches
-    ROWH = [max(COLW[0] / ASP[0], COLW[1] / ASP[1]),
-            max(COLW[0] / ASP[2], COLW[1] / ASP[3])]
+    COLX = [0.35, (L + WR[0] * _k + WSP * np.mean(WR) * _k) * FIGW - 0.60]
+    COLW = [COLX[1] - GAPX - COLX[0], FIGW - 0.02 - COLX[1]]
+    ROWH = [min(COLW[0] / ASP[0], COLW[1] / ASP[1]),
+            min(COLW[0] / ASP[2], COLW[1] / ASP[3])]
     SCH_H = HEAD + ROWH[0] + GAPY + HEAD + ROWH[1]
     DATA_H = 2.42                              # inches, the data row
     H = SCH_H + DATA_H
@@ -374,22 +377,25 @@ def fig1(res, out):
     # data panel in its column.
     fig.canvas.draw()
     _r = fig.canvas.get_renderer()
-    LETX = []
+    INKX = []
     for _a in ax:
         _bb = _a.yaxis.get_tightbbox(_r)
-        _x = (_bb.x0 / fig.dpi if _bb is not None and _bb.width > 1.0
-              else _a.get_position().x0 * FIGW)
-        LETX.append(_x - 5.0 / 72.0)
+        INKX.append(_bb.x0 / fig.dpi if _bb is not None and _bb.width > 1.0
+                    else _a.get_position().x0 * FIGW)
+    COLX = list(INKX)
+    COLW = [COLX[1] - GAPX - COLX[0], FIGW - 0.02 - COLX[1]]
+    ROWH = [min(COLW[0] / ASP[0], COLW[1] / ASP[1]),
+            min(COLW[0] / ASP[2], COLW[1] / ASP[3])]
     for k, img in enumerate(PANELS):
         r, c = divmod(k, 2)
-        w = COLW[c]
-        h = w / ASP[k]
+        h = ROWH[r]
+        w = h * ASP[k]
         x = COLX[c]
         ytop = H - (HEAD + r * (ROWH[0] + GAPY + HEAD))
         S = fig.add_axes([x / FIGW, (ytop - h) / H, w / FIGW, h / H])
         S.imshow(img, interpolation="antialiased")
         S.set_axis_off()
-        fig.text(LETX[c] / FIGW, (ytop + 0.02) / H, "abcd"[k],
+        fig.text((x - 5.0 / 72.0) / FIGW, (ytop + 0.02) / H, "abcd"[k],
                  fontsize=10, fontweight="bold", va="bottom", ha="left")
 
     save(fig, out, "nc1.png", bbox=None)
