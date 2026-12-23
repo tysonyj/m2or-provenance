@@ -431,7 +431,7 @@ def fig2(res, out):
     names = {"T1": "T1  new molecule", "T2": "T2  new source",
              "T3": "T3  replication"}
 
-    DATA_H, GAP, SCHW = 2.72, 0.10, FIGW - 1.95
+    DATA_H, GAP, SCHW = 2.72, 0.10, FIGW - 0.90
     SCH = 0.17 + SCHW / scheme_aspect("f2a")
     H = DATA_H + GAP + SCH
     fig = plt.figure(figsize=(FIGW, H))
