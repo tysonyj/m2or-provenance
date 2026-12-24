@@ -485,6 +485,80 @@ N += 1
 if "(3, 10, 2)/15" not in SIF:
     FAIL.append("the 1/K counterexample must be the exact one, q = (3,10,2)/15")
 
+# ---------------------------------------------- this round's typography and
+# analysis guards
+# Paragraphs must be indented: \captionof outside a float leaks \parindent = 0.
+N += 1
+_n_cap = SI.count("\\captionof{table}")
+_n_wrapped = SI.count("{\\captionof{table}")
+if _n_cap != _n_wrapped:
+    FAIL.append("%d of %d uses of \\captionof are not wrapped in braces, so "
+                "each leaves \\parindent = 0pt behind and every paragraph "
+                "after it sets flush left"
+                % (_n_cap - _n_wrapped, _n_cap))
+
+# Every tabular row must match its column spec.
+N += 1
+_bad = []
+for _f, _src in (("main5.tex", MAIN), ("si4.tex", SI)):
+    for _m in re.finditer(
+            r"\\begin\{(tabular|longtable)\}(\[[^\]]*\])?\{([^}]*)\}(.*?)\\end\{\1\}",
+            _src, re.S):
+        _n = len(re.findall(r"[lcrp]", re.sub(r"p\{[^}]*\}", "p", _m.group(3))))
+        for _row in _m.group(4).split("\\\\"):
+            _row = re.sub(r"\\multicolumn\{(\d+)\}\{[^}]*\}\{[^{}]*\}",
+                          lambda q: "&" * (int(q.group(1)) - 1), _row)
+            _row = re.sub(r"\\(mid|top|bottom)rule|\\cmidrule(\([^)]*\))?\{[^}]*\}",
+                          "", _row).strip()
+            if _row and not _row.startswith("%"):
+                _c = _row.count("&") + 1
+                if _c > 1 and _c != _n:
+                    _bad.append("%s line %d: %d columns declared, %d cells"
+                                % (_f, _src[:_m.start()].count("\n") + 1, _n, _c))
+if _bad:
+    FAIL.append("; ".join(sorted(set(_bad))[:3]))
+
+# The heterogeneous-noise result, recomputed from its released table.
+if pd is not None and os.path.isdir(RES):
+    N += 1
+    _p = os.path.join(RES, "chembl_label_noise_heterogeneous.csv")
+    if not os.path.exists(_p):
+        FAIL.append("the heterogeneous label-noise table is missing")
+    else:
+        _h = pd.read_csv(_p)
+        if int(_h.inverted.sum()) or int(_h.screen_inverted.sum()) \
+           or int(_h.draws.sum()) != 1200 or bool((_h.gap >= 0).any()):
+            FAIL.append("the heterogeneous noise run no longer shows zero "
+                        "inversions in 1200 draws (%d pooled, %d screening, "
+                        "%d draws)" % (_h.inverted.sum(), _h.screen_inverted.sum(),
+                                       _h.draws.sum()))
+        elif "never appeared in 1200 draws" not in MAINF:
+            FAIL.append("the Discussion must report the heterogeneous-noise "
+                        "result, not call uneven noise untested")
+nowhere("the retired claim that uneven noise is untested",
+        r"Uneven noise is untested", "main")
+
+# The bootstrap grouping effect, recomputed from its released table.
+if pd is not None and os.path.isdir(RES):
+    N += 1
+    _p = os.path.join(RES, "bootstrap_grouping_effect.csv")
+    if not os.path.exists(_p):
+        FAIL.append("the bootstrap grouping table is missing")
+    else:
+        _g = pd.read_csv(_p).groupby("dataset").mean(numeric_only=True)
+        _ok = (abs(_g.loc["bindingdb", "w_copy"] - 0.001808) < 5e-6
+               and abs(_g.loc["bindingdb", "w_identity"] - 0.003581) < 5e-6
+               and abs(_g.loc["biosnap", "w_copy"] - 0.000444) < 5e-6
+               and abs(_g.loc["biosnap", "w_identity"] - 0.000888) < 5e-6)
+        if not _ok:
+            FAIL.append("the bootstrap grouping effect no longer matches the "
+                        "SI: %s" % _g[["w_copy", "w_identity"]].round(6).to_dict())
+        elif "it reproduces the quantity the benchmark actually has" not in SIF:
+            FAIL.append("the SI must report the grouping effect it says it "
+                        "measured")
+nowhere("the retired refusal to size the grouping effect",
+        r"we state that rather than estimate its size", "si")
+
 # the known notices on cited work, carried forward from earlier rounds
 KNOWN_NOTICES = {"riebesell2025matbench": "Author Correction, checked"}
 for key in KNOWN_NOTICES:
