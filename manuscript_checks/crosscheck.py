@@ -559,6 +559,41 @@ if pd is not None and os.path.isdir(RES):
 nowhere("the retired refusal to size the grouping effect",
         r"we state that rather than estimate its size", "si")
 
+# --------------------------------------------------------- the cover letter
+# Every figure the cover letter quotes must be one the manuscript states.
+try:
+    COVER = open(os.path.join(MS, "cover.tex")).read()
+    COVERF = flat(COVER)
+except OSError:
+    COVER = COVERF = ""
+if COVERF:
+    for _claim, _frag in [
+            ("the offset range", "0.098 to 0.903"),
+            ("the OC20 within-system gains", "0.33 and\n0.36"),
+            ("the OC20 pooled gain", "pooled AUROC by only 0.05"),
+            ("the energy-trained count", "all 20 energy-trained public\ncheckpoints"),
+            ("the DrugBAN weights", "0.0018, 0.0004 and 0.0004"),
+            ("the prior's three values", "0.900, 0.806 and 0.894"),
+            ("the inverting pairs", "27 invert between the two orderings and 19"),
+            ("the Matbench model count", "orderings of 67 models agree"),
+            ("M2OR's weight", "0.0033"),
+            ("the certified receptors", "33 receptors our audit certifies"),
+            ("the two noise runs", "1000 draws of uniform noise and\n1200")]:
+        N += 1
+        if flat(_frag) not in COVERF:
+            FAIL.append("the cover letter no longer states %s (%r)"
+                        % (_claim, _frag))
+    # and the figures it shares with the manuscript must agree there too
+    for _claim, _frag in [("the offset range", "0.098 to\n0.903"),
+                          ("M2OR's weight", "$w = 0.0033$")]:
+        N += 1
+        if flat(_frag) not in MAINF:
+            FAIL.append("the manuscript no longer states %s, which the cover "
+                        "letter quotes" % _claim)
+    N += 1
+    if "Uneven noise is untested" in COVERF or "Heterogeneous noise remains untested" in COVERF:
+        FAIL.append("the cover letter still calls heterogeneous noise untested")
+
 # the known notices on cited work, carried forward from earlier rounds
 KNOWN_NOTICES = {"riebesell2025matbench": "Author Correction, checked"}
 for key in KNOWN_NOTICES:
