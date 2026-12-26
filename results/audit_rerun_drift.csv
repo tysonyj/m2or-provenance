@@ -1,0 +1,8 @@
+table,predictor,candidate,split,column,released,rerun,abs_diff,printed_released,printed_rerun
+nonmol_search_summary.csv,Logistic,C-MAPSS,group-disjoint,pooled,0.982411032372665,0.982455015669057,4.398329639199172e-05,0.982,0.982
+nonmol_search_summary.csv,Logistic,C-MAPSS,group-disjoint,within,0.9928243366721722,0.9928168797604746,7.45691169756757e-06,0.993,0.993
+nonmol_search_summary.csv,Logistic,C-MAPSS,group-disjoint,between,0.9823370813403504,0.9823814307548068,4.434941445641272e-05,0.982,0.982
+nonmol_search_summary.csv,Logistic,C-MAPSS,group-seen,pooled,0.982598500554912,0.98253531741592,6.318313899200678e-05,0.983,0.983
+nonmol_search_summary.csv,Logistic,C-MAPSS,group-seen,within,0.9930671715663024,0.9930493439278522,1.7827638450262917e-05,0.993,0.993
+nonmol_search_summary.csv,Logistic,C-MAPSS,group-seen,between,0.98258370841642,0.9825204613855923,6.324703082760674e-05,0.983,0.983
+nonmol_search_summary.csv,Logistic,C-MAPSS,group-seen,found,6.026553672316385,6.026271186440678,0.00028248587570622874,6.027,6.026

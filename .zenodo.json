@@ -1,11 +1,11 @@
 {
   "upload_type": "software",
   "title": "M2OR-Provenance: a three-task benchmark for olfactory receptor activity prediction",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "language": "eng",
   "license": "Apache-2.0",
   "access_right": "open",
-  "description": "<p>Fixed folds, an evaluation harness, a leakage checker and per-fold uncertainty for three distinct prediction tasks over the M2OR database of olfactory receptor bioassay records:</p><ul><li><strong>T1 new molecule</strong> &mdash; scaffold-disjoint, five repeated splits: will this receptor respond to a chemotype not in training?</li><li><strong>T2 new source</strong> &mdash; publication-disjoint: will this laboratory's screen report a positive?</li><li><strong>T3 replication</strong> &mdash; publication-disjoint, test restricted to pairs already called positive by a training source: will an independent laboratory reproduce a reported positive?</li></ul><p>The harness rebuilds pair-level consensus labels inside each fold from training sources only, runs a four-way leakage audit (pairs, molecules, scaffolds, sources) on every fold and reports it as a table, and reports each fold with a percentile bootstrap interval instead of pooling folds into a single figure. Four reference models run on every fold: random forest, L2 logistic regression and histogram gradient boosting on Morgan fingerprints with a receptor indicator, plus a <strong>receptor prior</strong> that uses no chemical information at all and predicts each receptor's positive rate in the training fold. The prior is a diagnostic, not a recommended model: a result that does not clear it has not been shown to use chemical structure.</p><p>Also included: an independent re-implementation of the three headline label-reliability statistics, written without reference to the primary analysis code and using only the Python standard library for parsing; the label-composition and dose-dependence statistics; two controls on the new-source result (a study-design split and a Dawid&ndash;Skene relabelling); and the code that regenerates every figure in the accompanying paper.</p><p>The M2OR release of 28 April 2023 is redistributed unmodified under the Apache License 2.0 so that the exact bytes the paper analysed remain available; see NOTICE. Please cite the database (doi:10.1093/nar/gkad886) in addition to this record.</p><p><strong>Version 1.2.0</strong> adds the analysis behind the accompanying paper's decomposition result: the exact split of a pooled AUROC into within-target and between-target discrimination (<code>within_receptor.py</code>), the per-target screening measures with a molecule-level variant (<code>screening_utility.py</code>), the nested model-selection check, the composition and score-offset stress tests, the same measurement on three published drug&ndash;target benchmarks (<code>public_dti_decomp.py</code>), a sixty-target non-olfactory Class A GPCR panel collected under a specification hashed beforehand, and five-seed DrugBAN runs on the splits that model is distributed with, released with their per-seed test predictions. <code>verify_prespecifications.py</code> reproduces the digests of both prior-prediction documents in one command, and <code>ENVIRONMENT.txt</code> records the exact package versions that produced the released numbers.</p>",
+  "description": "<p>Fixed folds, an evaluation harness, a leakage checker and per-fold uncertainty for three distinct prediction tasks over the M2OR database of olfactory receptor bioassay records:</p><ul><li><strong>T1 new molecule</strong> &mdash; scaffold-disjoint, five repeated splits: will this receptor respond to a chemotype not in training?</li><li><strong>T2 new source</strong> &mdash; publication-disjoint: will this laboratory's screen report a positive?</li><li><strong>T3 replication</strong> &mdash; publication-disjoint, test restricted to pairs already called positive by a training source: will an independent laboratory reproduce a reported positive?</li></ul><p>The harness rebuilds pair-level consensus labels inside each fold from training sources only, runs a four-way leakage audit (pairs, molecules, scaffolds, sources) on every fold and reports it as a table, and reports each fold with a percentile bootstrap interval instead of pooling folds into a single figure. Four reference models run on every fold: random forest, L2 logistic regression and histogram gradient boosting on Morgan fingerprints with a receptor indicator, plus a <strong>receptor prior</strong> that uses no chemical information at all and predicts each receptor's positive rate in the training fold. The prior is a diagnostic, not a recommended model: a result that does not clear it has not been shown to use chemical structure.</p><p>Also included: an independent re-implementation of the three headline label-reliability statistics, written without reference to the primary analysis code and using only the Python standard library for parsing; the label-composition and dose-dependence statistics; two controls on the new-source result (a study-design split and a Dawid&ndash;Skene relabelling); and the code that regenerates every figure in the accompanying paper.</p><p>The M2OR release of 28 April 2023 is redistributed unmodified under the Apache License 2.0 so that the exact bytes the paper analysed remain available; see NOTICE. Please cite the database (doi:10.1093/nar/gkad886) in addition to this record.</p><p><strong>Version 1.2.0</strong> adds the analysis behind the accompanying paper's decomposition result: the exact split of a pooled AUROC into within-target and between-target discrimination (<code>within_receptor.py</code>), the per-target screening measures with a molecule-level variant (<code>screening_utility.py</code>), the nested model-selection check, the composition and score-offset stress tests, the same measurement on three published drug&ndash;target benchmarks (<code>public_dti_decomp.py</code>), a sixty-target non-olfactory Class A GPCR panel collected under a specification hashed beforehand, and five-seed DrugBAN runs on the splits that model is distributed with, released with their per-seed test predictions. <code>verify_prespecifications.py</code> reproduces the digests of both prior-prediction documents in one command, and <code>ENVIRONMENT.txt</code> records the exact package versions that produced the released numbers.</p><p><strong>Version 1.3.0</strong> adds the generality test behind the paper's inversion result: nine reference models on the published splits (four further families at fixed settings, untuned), every stochastic model refit at five seeds, the pairwise inversion matrix over all cross-seed combinations, the sign test the decomposition gives and the figure that shows it, and a 1000-replicate cluster bootstrap over test targets that reports which inversions are resolved and which are not. The released figures are updated to the versions in the submitted manuscript.</p>",
   "notes": "Record contents are licensed Apache-2.0. M2OR_20230428.csv is third-party content redistributed unmodified under the same licence; see NOTICE and third_party/M2OR-LICENSE-Apache-2.0 for attribution. Running run_benchmark.py --stage folds on the included data must print 'records 37462  sha256 54c430b262c20361'; a different value means the input is not the release analysed in the paper.",
   "keywords": [
     "benchmark",
@@ -21,11 +21,11 @@
   ],
   "creators": [
     {
-      "name": "Lee, Doo-Hee",
+      "name": "Yoo, Jin",
       "affiliation": "CBRN Defense Research Institute, Ministry of National Defense, Republic of Korea"
     },
     {
-      "name": "Kang, Ku",
+      "name": "Lee, Doo-Hee",
       "affiliation": "CBRN Defense Research Institute, Ministry of National Defense, Republic of Korea"
     },
     {
@@ -33,11 +33,27 @@
       "affiliation": "CBRN Defense Research Institute, Ministry of National Defense, Republic of Korea"
     },
     {
-      "name": "Kim, Jeongyun",
+      "name": "Kim, Donghyeon",
+      "affiliation": "Department of Environmental Health Sciences, Graduate School of Public Health, Seoul National University, Seoul 08826, Republic of Korea"
+    },
+    {
+      "name": "Kim, Soohwan",
       "affiliation": "CBRN Defense Research Institute, Ministry of National Defense, Republic of Korea"
     },
     {
-      "name": "Yoo, Jin",
+      "name": "Jang, Yoon Jeong",
+      "affiliation": "CBRN Defense Research Institute, Ministry of National Defense, Republic of Korea"
+    },
+    {
+      "name": "Yoo, Jun",
+      "affiliation": "CBRN Defense Research Institute, Ministry of National Defense, Republic of Korea"
+    },
+    {
+      "name": "Kim, Jeongyun",
+      "affiliation": "School of Chemical and Biological Engineering, Seoul National University, Seoul 08826, Republic of Korea"
+    },
+    {
+      "name": "Kang, Ku",
       "affiliation": "CBRN Defense Research Institute, Ministry of National Defense, Republic of Korea"
     }
   ],

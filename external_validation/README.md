@@ -29,6 +29,20 @@ claim to M2OR. The chemistry-free prior (O2) is beaten consistently on T1 and T2
 and is not beaten on T3. The specification's conjunctive falsification condition
 is not triggered; the generalisation is narrowed, not withdrawn.
 
+> **Superseded, 2026-12-24.** The two paragraphs above are the reading recorded
+> when the run finished and are kept unedited. The manuscript's current reading
+> of T3 differs and is in Supplementary Section 16: five folds admit no
+> two-sided exact p below 0.0625, so neither population decides the T3
+> comparison, and the paper records O1 as not transferring and states the
+> ordering claim for M2OR alone rather than resting it on T3. A second
+> difference found afterwards is also published there: section 5 above sets the
+> test-fold eligibility threshold at 40 records, while the harness default used
+> for this run is 30. Five T3 folds hold 34-37 records and enter only at 30; at
+> 40 the T3 means are 0.576 (prior), 0.667, 0.857 and 0.803, the model ordering
+> is unchanged, and all five are single-target folds, so the multi-target
+> analysis is identical. Per-fold values under both thresholds:
+> `results/chembl_T3_eligibility_sensitivity.csv`.
+
 One finding was not anticipated by the specification and is reported as such: in
 a fold whose held-out document reports a single target, the target prior emits a
 constant and scores AUC 0.500 with a zero-width interval by construction. This

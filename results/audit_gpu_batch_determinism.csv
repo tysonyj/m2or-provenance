@@ -1,0 +1,3 @@
+model,batch,released_batch,n_placements,max_abs_diff_eV,identical,systems,systems_reordered,median_smallest_within_system_gap_eV
+SchNet-S2EF-OC20-200k,1,16,2000,8.630752563476562e-05,0,738,0,0.0
+SchNet-S2EF-OC20-200k,7,16,2000,8.034706115722656e-05,644,738,202,0.0

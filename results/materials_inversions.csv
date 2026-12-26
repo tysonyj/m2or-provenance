@@ -1,0 +1,92 @@
+model_a,model_b
+DPA-4.1-Max-OAM,HyFF Mat-Pro-V1.5
+DPA-4.1-Max-OAM,eSEN-30M-OAM
+DPA-4.1-Max-OAM-PFT,HyFF Mat-Pro-V1.5
+DPA-4.1-Max-OAM-PFT,EquiformerV3+DeNS-OAM
+DPA-4.1-Max-OAM-PFT,TECE-OAM-RRA-1.0
+DPA-4.1-Max-OAM-PFT,Prophet-OAME-MBD
+DPA-4.1-Max-OAM-PFT,PET-OAM-XL
+DPA-4.1-Max-OAM-PFT,eSEN-30M-OAM
+EquiformerV3+DeNS-OAM,eSEN-30M-OAM
+TECE-OAM-RRA-1.0,Prophet-OAME-MBD
+TECE-OAM-RRA-1.0,PET-OAM-XL
+TECE-OAM-RRA-1.0,eSEN-30M-OAM
+EquFlashV2,Prophet-OAME-MBD
+EquFlashV2,PET-OAM-XL
+EquFlashV2,eSEN-30M-OAM
+EquFlashV2,DPA-4.1-Air-OAM
+EquFlashV2,EquFlash
+Prophet-OAME-MBD,eSEN-30M-OAM
+PET-OAM-XL,eSEN-30M-OAM
+GRACE-3L-OAM-L,DPA-4.1-Air-OAM
+GRACE-3L-OAM-L,EquFlash
+MatRIS-10M-OAM,ILMlip-XXL-OAM-mpa
+MatRIS-10M-OAM,GXTNet-S-OAM
+MatRIS-10M-OAM,Nequip-OAM-XL
+MatRIS-10M-OAM,TACE-OAM-L
+MatRIS-10M-OAM,ORB v3
+MatRIS-10M-OAM,Mena-LAM-6
+MatRIS-10M-OAM,SevenNet-Omni-i12
+GXTNet-S-OAM,ORB v3
+Nequip-OAM-XL,TACE-OAM-L
+Nequip-OAM-XL,ORB v3
+Nequip-OAM-XL,Mena-LAM-6
+TACE-OAM-L,ORB v3
+AlphaNet-v1-OAM,Möbius OAM
+BAM-V2-Athena-OAM,Allegro-OAM-L
+BAM-V2-Athena-OAM,eqV2 M
+BAM-V2-Athena-OAM,Möbius OAM
+BAM-V2-Athena-OAM,GRACE-2L-OAM
+Allegro-OAM-L,Möbius OAM
+eqV2 M,Möbius OAM
+Nequip-OAM-L,GRACE-2L-OAM
+Nequip-OAM-L,GRACE-2L-OAM-L
+MatterSim v1 5M,MACE-MPA-0
+MatterSim v1 5M,HyFF Mat-Flash-V1.5
+MatterSim v1 5M,EquiformerV3+DeNS-MP
+MatterSim v1 5M,GRACE-1L-OAM
+MatterSim v1 5M,DPA-4.0.1-Pro-MPtrj
+MatterSim v1 5M,NequIP-GNoME
+MACE-MPA-0,GRACE-1L-OAM
+HyFF Mat-Flash-V1.5,EquiformerV3+DeNS-MP
+HyFF Mat-Flash-V1.5,GRACE-1L-OAM
+HyFF Mat-Flash-V1.5,DPA-4.0.1-Pro-MPtrj
+HyFF Mat-Flash-V1.5,NequIP-GNoME
+ORB v2 MPA,EquiformerV3+DeNS-MP
+ORB v2 MPA,GRACE-1L-OAM
+ORB v2 MPA,DPA-4.1C-Air-OAM
+ORB v2 MPA,DPA-4.0.1-Pro-MPtrj
+ORB v2 MPA,NequIP-GNoME
+ORB v2 MPA,eSEN-30M-MP
+ORB v2 MPA,MatRIS-10M-MP
+EquiformerV3+DeNS-MP,GRACE-1L-OAM
+EquiformerV3+DeNS-MP,NequIP-GNoME
+DPA-4.1C-Air-OAM,DPA-4.0.1-Pro-MPtrj
+DPA-4.1C-Air-OAM,NequIP-GNoME
+DPA-4.0.1-Pro-MPtrj,NequIP-GNoME
+eSEN-30M-MP,MatRIS-10M-MP
+eqV2 S DeNS,Eqnorm MPtrj
+MACE-SOYO-MPtrj,HIENet
+MACE-SOYO-MPtrj,Allegro-MP-L
+Nequip-MP-L,HIENet
+Nequip-MP-L,Nequix MP
+Nequip-MP-L,Nequix MP PFT
+Nequip-MP-L,SevenNet-l3i5
+Nequip-MP-L,Allegro-MP-L
+HIENet,Allegro-MP-L
+ORB v2 MPtrj,Nequix MP
+ORB v2 MPtrj,Nequix MP PFT
+ORB v2 MPtrj,SevenNet-l3i5
+ORB v2 MPtrj,BAM-MP-DeNS
+ORB v2 MPtrj,Allegro-MP-L
+ORB v2 MPtrj,GRACE-2L-MPtrj
+Nequix MP,Allegro-MP-L
+Nequix MP PFT,Allegro-MP-L
+SevenNet-l3i5,Allegro-MP-L
+BAM-MP-DeNS,Allegro-MP-L
+ALIGNN-FF MPtrj,GRACE-2L-MPtrj
+CGCNN+P,MEGNet
+CGCNN+P,CGCNN
+CGCNN+P,Wrenformer
+CGCNN+P,BOWSR
+CGCNN,Wrenformer

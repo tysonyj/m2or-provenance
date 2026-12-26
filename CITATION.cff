@@ -13,7 +13,7 @@ abstract: >-
   that regenerates every figure in the accompanying paper.
 type: software
 license: Apache-2.0
-version: 1.2.0
+version: 1.3.0
 date-released: "2026-12-11"
 repository-code: "https://github.com/tysonyj/m2or-provenance"
 doi: 10.5281/zenodo.24297844
@@ -30,22 +30,35 @@ keywords:
   - label reliability
   - reproducibility
 authors:
+  - family-names: Yoo
+    given-names: Jin
+    affiliation: "CBRN Defense Research Institute, Ministry of National Defense, Republic of Korea"
+    email: tysonyj@snu.ac.kr
   - family-names: Lee
     given-names: Doo-Hee
-    affiliation: "CBRN Defense Research Institute, Ministry of National Defense, Republic of Korea"
-  - family-names: Kang
-    given-names: Ku
     affiliation: "CBRN Defense Research Institute, Ministry of National Defense, Republic of Korea"
   - family-names: Shin
     given-names: Myungsik
     affiliation: "CBRN Defense Research Institute, Ministry of National Defense, Republic of Korea"
   - family-names: Kim
-    given-names: Jeongyun
+    given-names: Donghyeon
+    affiliation: "Department of Environmental Health Sciences, Graduate School of Public Health, Seoul National University, Seoul 08826, Republic of Korea"
+  - family-names: Kim
+    given-names: Soohwan
+    affiliation: "CBRN Defense Research Institute, Ministry of National Defense, Republic of Korea"
+  - family-names: Jang
+    given-names: Yoon Jeong
     affiliation: "CBRN Defense Research Institute, Ministry of National Defense, Republic of Korea"
   - family-names: Yoo
-    given-names: Jin
+    given-names: Jun
     affiliation: "CBRN Defense Research Institute, Ministry of National Defense, Republic of Korea"
-    email: tysonyj@snu.ac.kr
+  - family-names: Kim
+    given-names: Jeongyun
+    affiliation: "School of Chemical and Biological Engineering, Seoul National University, Seoul 08826, Republic of Korea"
+  - family-names: Kang
+    given-names: Ku
+    affiliation: "CBRN Defense Research Institute, Ministry of National Defense, Republic of Korea"
+    email: bisu9082@gmail.com
 references:
   - type: article
     title: >-
